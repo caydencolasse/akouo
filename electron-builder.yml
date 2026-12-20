@@ -1,5 +1,6 @@
 appId: tech.atitan.akouo
 productName: akouo
+copyright: Copyright © 2026 aTitan
 directories:
   buildResources: resources
   output: dist
@@ -7,19 +8,38 @@ files:
   - out/**
   - resources/**
   - package.json
+# Speech engine and Apple Intelligence helper, built by npm run setup:whisper / setup:apple.
 extraResources:
   - from: bin
     to: bin
     filter: ["**/*"]
+# uiohook-napi ships prebuilt binaries for every platform, so nothing needs compiling.
+npmRebuild: false
 asarUnpack:
   - "**/node_modules/uiohook-napi/**"
 mac:
   category: public.app-category.productivity
-  target: [dmg]
+  icon: resources/icon.png
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  # "-" signs the app for this Mac only. To share it with other people, replace with your
+  # Apple "Developer ID Application" certificate name and turn on notarization.
+  identity: "-"
+  hardenedRuntime: false
   extendInfo:
-    NSMicrophoneUsageDescription: akouo listens only while you hold the dictation key, and transcribes on your computer.
+    NSMicrophoneUsageDescription: akouo listens only while you dictate, and turns your speech into text on your computer.
+    LSUIElement: false
+dmg:
+  title: akouo
 win:
   target: [nsis]
+  icon: resources/icon.png
+nsis:
+  oneClick: true
+  createDesktopShortcut: always
+  shortcutName: akouo
 linux:
   target: [AppImage, deb]
   category: Utility
+  icon: resources/icon.png

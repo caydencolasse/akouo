@@ -39,14 +39,23 @@ Open **Models** and download a model. **Base** (142 MB) is fast and a good first
 
 **Permissions on a Mac.** Allow **Microphone** when asked, and add akouo (or your Terminal while developing) under **System Settings → Privacy & Security → Accessibility** so it can paste and hear the hold-to-talk key. The Home page shows a checklist with a **Fix** button for each.
 
-### Build an installer
+### Install it as a Mac app
 
 ```bash
-npm run setup:whisper   # optional: bundles whisper-cli inside the app
+npm run app:mac
+```
+
+This builds akouo, puts it in your **Applications** folder and opens it. From then on, open it like any app: Launchpad, Spotlight (⌘ Space, type "akouo"), or drag it to your Dock. Run the same command after `git pull` to update it. If you have `cmake` (`brew install cmake`), the speech engine is built into the app so it doesn't need Homebrew.
+
+Because each build is a new copy, macOS may ask again for **Microphone** and **Accessibility** after an update. In **System Settings → Privacy & Security → Accessibility**, remove the old akouo entry and add the new one.
+
+### Installers for other people
+
+```bash
 npm run dist:mac        # or dist:win / dist:linux
 ```
 
-Installers land in `dist/`. To ship to other people you'll want to code-sign them (Apple Developer ID for Mac, a code-signing certificate for Windows).
+Installers land in `dist/`. GitHub also builds the Mac installer on every push (Actions → Build Mac app → Artifacts), and attaches it to a Release when you push a version tag like `v0.2.0`. Before sharing widely, sign it with an Apple Developer ID (set `mac.identity` in `electron-builder.yml`) so Mac users don't see an "unidentified developer" warning. The Windows installer adds a desktop shortcut.
 
 ## How it works
 

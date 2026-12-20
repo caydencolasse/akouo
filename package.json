@@ -14,11 +14,12 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "setup:whisper": "bash scripts/setup-whisper.sh",
-    "dist": "electron-vite build && electron-builder",
-    "dist:mac": "electron-vite build && electron-builder --mac",
-    "dist:win": "electron-vite build && electron-builder --win",
-    "dist:linux": "electron-vite build && electron-builder --linux",
-    "setup:apple": "bash scripts/setup-apple.sh"
+    "dist": "node -e \"require('fs').mkdirSync('bin',{recursive:true})\" && electron-vite build && electron-builder",
+    "dist:mac": "node -e \"require('fs').mkdirSync('bin',{recursive:true})\" && electron-vite build && electron-builder --mac",
+    "dist:win": "node -e \"require('fs').mkdirSync('bin',{recursive:true})\" && electron-vite build && electron-builder --win",
+    "dist:linux": "node -e \"require('fs').mkdirSync('bin',{recursive:true})\" && electron-vite build && electron-builder --linux",
+    "setup:apple": "bash scripts/setup-apple.sh",
+    "app:mac": "bash scripts/install-mac.sh"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
