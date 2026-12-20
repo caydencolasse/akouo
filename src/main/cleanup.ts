@@ -14,7 +14,7 @@ export async function cleanup(settings: Settings, raw: string, language: string)
       customPrompt: settings.ai.customPrompt,
       vocabulary: settings.vocabulary,
       outputLanguage: settings.outputLanguage
-    }), `RAW_TRANSCRIPTION: ${basic}`)
+    }), `<dictation>\n${basic}\n</dictation>`)
     const clean = sanitizeModelOutput(out)
     // Guard against a model that rambles instead of cleaning.
     if (!clean || clean.length > basic.length * 3 + 200) return basic

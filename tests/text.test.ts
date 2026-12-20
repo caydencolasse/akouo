@@ -50,15 +50,16 @@ describe('word counting', () => {
 describe('AI prompt', () => {
   it('asks to keep the language by default and lists vocabulary', () => {
     const p = buildCleanupPrompt({ vocabulary: ['akouo', 'aTitan'], outputLanguage: 'same' })
-    expect(p).toContain('same language')
+    expect(p).toContain('never translate')
     expect(p).toContain('akouo, aTitan')
   })
   it('asks to translate when an output language is chosen', () => {
     expect(buildCleanupPrompt({ vocabulary: [], outputLanguage: 'ja' })).toContain('Japanese')
   })
-  it('strips prefaces, quotes and EMPTY', () => {
+  it('strips prefaces, quotes, tags and the nothing-said marker', () => {
     expect(sanitizeModelOutput('Here is the cleaned text: "Hello."')).toBe('Hello.')
     expect(sanitizeModelOutput('<think>hmm</think>\nHi')).toBe('Hi')
-    expect(sanitizeModelOutput('EMPTY')).toBe('')
+    expect(sanitizeModelOutput('<nothing/>')).toBe('')
+    expect(sanitizeModelOutput('<dictation>Hi there.</dictation>')).toBe('Hi there.')
   })
 })
