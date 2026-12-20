@@ -1,6 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { AiProviderId } from '@shared/providers'
 import type {
+  AppleModelStatus,
   DictationState,
+  KeyName,
   EngineStatus,
   HistoryEntry,
   ModelState,
@@ -22,7 +25,7 @@ const api = {
     get: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),
     update: (patch: Partial<Settings>): Promise<{ settings: Settings; hotkeys: { toggleOk: boolean; pushOk: boolean } }> =>
       ipcRenderer.invoke('settings:update', patch),
-    setSecret: (name: 'aiKey' | 'transcriptionKey', value: string): Promise<Settings> =>
+    setSecret: (name: KeyName, value: string): Promise<Settings> =>
       ipcRenderer.invoke('secret:set', name, value),
     onChange: (cb: (s: Settings) => void) => on('settings:changed', cb)
   },
@@ -60,7 +63,8 @@ const api = {
     fail: (message: string): Promise<void> => ipcRenderer.invoke('recorder:error', message)
   },
   test: {
-    ai: (): Promise<TestResult> => ipcRenderer.invoke('test:ai'),
+    ai: (provider: AiProviderId): Promise<TestResult> => ipcRenderer.invoke('test:ai', provider),
+    appleStatus: (): Promise<AppleModelStatus> => ipcRenderer.invoke('apple:status'),
     transcription: (): Promise<TestResult> => ipcRenderer.invoke('test:transcription'),
     webhook: (): Promise<TestResult> => ipcRenderer.invoke('test:webhook')
   },

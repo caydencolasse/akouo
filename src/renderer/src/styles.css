@@ -282,3 +282,21 @@ select { cursor: pointer; max-width: 300px; }
 @media (max-width: 960px) { .stats { grid-template-columns: repeat(2, 1fr); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (prefers-reduced-transparency: reduce) { .sidebar, .glass { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+
+/* Connections: service picker */
+.provider-group-title { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.provider-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.provider { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border: 0; border-radius: var(--radius-main); background: var(--surface-raised); cursor: pointer; text-align: left; min-height: 76px; }
+.provider:hover { filter: brightness(1.12); }
+.provider.selected { background: var(--tint-accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.provider-name { font-weight: 600; font-size: 15px; }
+.provider-tags { display: flex; gap: 4px; margin-top: auto; padding-top: 6px; }
+.provider-panel { margin-top: 16px; padding: 18px 20px; border-radius: var(--radius-main); background: var(--surface-raised); }
+.provider-panel .provider-panel input, .provider-panel input { background: var(--surface); }
+.segmented { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--radius-round); background: var(--surface-raised); align-self: flex-start; }
+.segmented button { border: 0; background: none; cursor: pointer; padding: 6px 16px; border-radius: var(--radius-round); font-weight: 600; color: var(--muted); }
+.segmented button.on { background: var(--accent); color: var(--accent-fg); }
+.key-row { display: flex; gap: 8px; align-items: center; }
+.key-row input { flex: 1; }
+.entry-note { margin: 8px 0 0; padding: 8px 12px; border-radius: var(--radius-inner); background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning); }
+.provider-panel .btn.ghost { background: var(--surface); }

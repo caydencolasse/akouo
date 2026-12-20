@@ -1,4 +1,8 @@
 // Shared types used by the main process, the preload bridge and the UI.
+import type { AiProviderId, SttProviderId } from './providers'
+
+// API keys are stored per service; speech and AI share a key when they use the same company.
+export type KeyName = AiProviderId | 'stt-custom'
 
 export type TranscriptionEngine = 'whispercpp' | 'openai-compatible'
 export type CleanupMode = 'off' | 'basic' | 'ai'
@@ -29,11 +33,19 @@ export interface Settings {
   whisperBinaryPath: string // '' = auto-detect
   whisperModel: string // model id from MODEL_CATALOG
   whisperThreads: number // 0 = auto
-  openaiTranscription: { baseUrl: string; model: string; hasKey: boolean }
+  transcription: { provider: SttProviderId; model: string; baseUrl: string }
 
   // Cleanup
   cleanupMode: CleanupMode
-  ai: { baseUrl: string; model: string; hasKey: boolean; customPrompt: string }
+  ai: {
+    provider: AiProviderId
+    models: Partial<Record<AiProviderId, string>> // chosen model per service
+    baseUrls: Partial<Record<AiProviderId, string>> // server address for local and custom servers
+    customPrompt: string
+  }
+
+  // Which services have a saved API key (filled in by the main process; keys themselves never reach the UI).
+  savedKeys: Partial<Record<KeyName, boolean>>
 
   // Connections
   webhook: { enabled: boolean; url: string }
@@ -67,6 +79,7 @@ export interface HistoryEntry {
   pasted: boolean
   audioPath?: string
   error?: string
+  note?: string // e.g. why AI cleanup was skipped
 }
 
 export interface ModelInfo {
@@ -115,6 +128,11 @@ export interface TestResult {
   ok: boolean
   message: string
   models?: string[]
+}
+
+export interface AppleModelStatus {
+  available: boolean
+  reason: string // why not, in plain words
 }
 
 // Keys you can hold for push-to-talk (names map to uiohook key codes in the main process).

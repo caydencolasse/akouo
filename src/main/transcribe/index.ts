@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { findModel } from '@shared/models'
+import { sttProvider } from '@shared/providers'
 import type { Settings } from '@shared/types'
 import { binDir, getSecret, modelsDir } from '../store'
 import { resourcesBin } from '../paths'
@@ -44,8 +45,11 @@ export async function transcribe(settings: Settings, wavPath: string): Promise<T
   }
 
   if (settings.engine === 'openai-compatible') {
-    const t = settings.openaiTranscription
-    return transcribeOpenAICompatible(t.baseUrl, t.model, getSecret('transcriptionKey'), wavPath, opts)
+    const p = sttProvider(settings.transcription.provider)
+    const key = getSecret(p.id === 'custom' ? 'stt-custom' : p.id)
+    if (p.needsKey && !key) throw new Error(`Add your ${p.name} API key in Connections, or switch speech-to-text back to "On this computer".`)
+    const baseUrl = (p.editableUrl && settings.transcription.baseUrl) || p.baseUrl
+    return transcribeOpenAICompatible(p.name, baseUrl, settings.transcription.model || p.defaultModel, key, wavPath, opts)
   }
 
   const bin = whisperBinary(settings)

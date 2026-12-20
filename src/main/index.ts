@@ -1,8 +1,11 @@
 import { BrowserWindow, Menu, Tray, app, clipboard, dialog, ipcMain, nativeImage, screen, session, shell, systemPreferences } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { HistoryEntry, Settings, StatusEvent } from '@shared/types'
-import { cleanup, testServer } from './cleanup'
+import type { HistoryEntry, KeyName, Settings, StatusEvent } from '@shared/types'
+import { cleanup } from './cleanup'
+import { explainHttpError, joinUrl, testProvider } from './ai'
+import { appleStatus } from './apple'
+import { sttProvider, type AiProviderId } from '@shared/providers'
 import { Dictation } from './dictation'
 import { applyHotkeys, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
 import { cancelDownload, deleteModel, downloadModel, listModels } from './models'
@@ -163,7 +166,7 @@ function registerIpc() {
     broadcast('settings:changed', next)
     return { settings: next, hotkeys }
   })
-  ipcMain.handle('secret:set', (_e, name: 'aiKey' | 'transcriptionKey', value: string) => {
+  ipcMain.handle('secret:set', (_e, name: KeyName, value: string) => {
     setSecret(name, value)
     return getSettings()
   })
@@ -174,8 +177,8 @@ function registerIpc() {
   ipcMain.handle('history:recleanup', async (_e, id: string) => {
     const entry = getHistory().find((h) => h.id === id)
     if (!entry || !entry.rawText) return entry
-    const text = await cleanup(getSettings(), entry.rawText, entry.language)
-    return updateHistory(id, { text, cleanup: getSettings().cleanupMode })
+    const { text, note } = await cleanup(getSettings(), entry.rawText, entry.language)
+    return updateHistory(id, { text, note, cleanup: getSettings().cleanupMode })
   })
   ipcMain.handle('stats:get', () => getStats())
 
@@ -219,14 +222,22 @@ function registerIpc() {
   )
   ipcMain.handle('recorder:error', (_e, message: string) => dictation.recorderFailed(message))
 
-  ipcMain.handle('test:ai', async () => {
-    const s = getSettings()
-    return testServer(s.ai.baseUrl, getSecret('aiKey'))
-  })
+  ipcMain.handle('test:ai', (_e, provider: AiProviderId) => testProvider(getSettings(), provider))
   ipcMain.handle('test:transcription', async () => {
     const s = getSettings()
-    return testServer(s.openaiTranscription.baseUrl, getSecret('transcriptionKey'))
+    const p = sttProvider(s.transcription.provider)
+    const key = getSecret(p.id === 'custom' ? 'stt-custom' : p.id)
+    if (p.needsKey && !key) return { ok: false, message: `Add your ${p.name} API key first.` }
+    const url = joinUrl((p.editableUrl && s.transcription.baseUrl) || p.baseUrl, 'models')
+    try {
+      const res = await fetch(url, { headers: key ? { authorization: `Bearer ${key}` } : {}, signal: AbortSignal.timeout(8000) })
+      if (!res.ok) return { ok: false, message: explainHttpError(p.name, res.status, await res.text()) }
+      return { ok: true, message: `Connected to ${p.name}.` }
+    } catch (e) {
+      return { ok: false, message: `Couldn't reach ${p.name}: ${(e as Error).message}` }
+    }
   })
+  ipcMain.handle('apple:status', () => appleStatus())
   ipcMain.handle('test:webhook', async () => {
     const { webhook } = getSettings()
     try {

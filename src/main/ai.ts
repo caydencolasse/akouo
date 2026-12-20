@@ -1,0 +1,125 @@
+import { aiProvider, type AiProvider, type AiProviderId } from '@shared/providers'
+import type { Settings, TestResult } from '@shared/types'
+import { appleRespond, appleStatus } from './apple'
+import { getSecret } from './store'
+
+export class AiError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message)
+  }
+}
+
+export function joinUrl(base: string, path: string): string {
+  return base.replace(/\/+$/, '') + '/' + path.replace(/^\/+/, '')
+}
+
+export function modelFor(settings: Settings, p: AiProvider): string {
+  return settings.ai.models[p.id] || p.defaultModel
+}
+
+export function urlFor(settings: Settings, p: AiProvider): string {
+  return (p.editableUrl && settings.ai.baseUrls[p.id]) || p.baseUrl
+}
+
+// Turn a service's error reply into a sentence a person can act on.
+export function explainHttpError(service: string, status: number, body: string): string {
+  if (status === 401 || status === 403) return `${service} rejected the API key. Check the key in Connections.`
+  if (status === 404) return `${service} doesn't know that model. Pick another model in Connections.`
+  if (status === 429) return `${service} says you've hit a usage or rate limit. Wait a moment or check your plan.`
+  if (status >= 500) return `${service} is having trouble right now (error ${status}). Try again shortly.`
+  const detail = body.match(/"message"\s*:\s*"([^"]+)"/)?.[1] ?? body.slice(0, 160)
+  return `${service} returned an error (${status}): ${detail}`
+}
+
+function networkError(service: string, url: string, e: unknown): AiError {
+  const local = /localhost|127\.0\.0\.1/.test(url)
+  return new AiError(
+    local
+      ? `Couldn't reach ${service} at ${url}. Make sure the app (for example Ollama or LM Studio) is open.`
+      : `Couldn't reach ${service}. Check your internet connection. (${(e as Error).message})`
+  )
+}
+
+// One question, one answer. Used for cleanup and translation.
+export async function chat(settings: Settings, providerId: AiProviderId, system: string, user: string): Promise<string> {
+  const p = aiProvider(providerId)
+  const model = modelFor(settings, p)
+  if (p.api === 'apple') return appleRespond(system, user)
+
+  const key = getSecret(p.id)
+  if (p.needsKey && !key) throw new AiError(`Add your ${p.name} API key in Connections first.`)
+  const base = urlFor(settings, p)
+
+  if (p.api === 'anthropic') {
+    const url = joinUrl(base, 'messages')
+    let res: Response
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model, max_tokens: 2048, temperature: 0.1, system, messages: [{ role: 'user', content: user }] }),
+        signal: AbortSignal.timeout(45_000)
+      })
+    } catch (e) {
+      throw networkError(p.name, url, e)
+    }
+    if (!res.ok) throw new AiError(explainHttpError(p.name, res.status, await res.text()), res.status)
+    const data = (await res.json()) as { content?: { type: string; text?: string }[] }
+    return (data.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('')
+  }
+
+  const url = joinUrl(base, 'chat/completions')
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user }
+        ]
+      }),
+      signal: AbortSignal.timeout(45_000)
+    })
+  } catch (e) {
+    throw networkError(p.name, url, e)
+  }
+  if (!res.ok) throw new AiError(explainHttpError(p.name, res.status, await res.text()), res.status)
+  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] }
+  return data.choices?.[0]?.message?.content ?? ''
+}
+
+// Checks a service is reachable and the key works, and lists the models it offers.
+export async function testProvider(settings: Settings, providerId: AiProviderId): Promise<TestResult> {
+  const p = aiProvider(providerId)
+  if (p.api === 'apple') {
+    const s = await appleStatus()
+    return { ok: s.available, message: s.available ? 'Apple Intelligence is ready on this Mac.' : s.reason, models: ['system'] }
+  }
+  const key = getSecret(p.id)
+  if (p.needsKey && !key) return { ok: false, message: `Add your ${p.name} API key first.` }
+  const base = urlFor(settings, p)
+  const url = joinUrl(base, 'models')
+  try {
+    const headers: Record<string, string> =
+      p.api === 'anthropic'
+        ? { 'x-api-key': key, 'anthropic-version': '2023-06-01' }
+        : key
+          ? { authorization: `Bearer ${key}` }
+          : {}
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) })
+    if (!res.ok) return { ok: false, message: explainHttpError(p.name, res.status, await res.text()) }
+    const data = (await res.json()) as { data?: { id: string }[]; models?: { name?: string; id?: string }[] }
+    const models = (data.data ?? []).map((m) => m.id).filter(Boolean).sort()
+    const chosen = modelFor(settings, p)
+    const note = chosen && models.length && !models.includes(chosen) ? ` Note: "${chosen}" isn't in its list; pick one below.` : ''
+    if (p.id === 'local' && models.length === 0)
+      return { ok: true, message: 'Connected, but no models are installed yet. In Terminal run: ollama pull qwen3', models }
+    return { ok: true, message: `Connected to ${p.name}. ${models.length} model(s) available.${note}`, models }
+  } catch (e) {
+    return { ok: false, message: networkError(p.name, url, e).message }
+  }
+}

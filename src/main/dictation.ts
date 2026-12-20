@@ -103,7 +103,7 @@ export class Dictation {
       durationMs,
       processingMs: 0,
       engine: settings.engine,
-      model: settings.engine === 'whispercpp' ? settings.whisperModel : settings.openaiTranscription.model,
+      model: settings.engine === 'whispercpp' ? settings.whisperModel : settings.transcription.model,
       cleanup: settings.cleanupMode,
       pasted: false,
       audioPath: settings.keepAudio ? wavPath : undefined
@@ -118,8 +118,8 @@ export class Dictation {
         return null
       }
       this.set('cleaning')
-      const text = await cleanup(settings, result.text, result.language)
-      const entry: HistoryEntry = { ...base, rawText: result.text, text, language: result.language, processingMs: Date.now() - t0 }
+      const { text, note } = await cleanup(settings, result.text, result.language)
+      const entry: HistoryEntry = { ...base, rawText: result.text, text, note, language: result.language, processingMs: Date.now() - t0 }
 
       // Paste into whatever app you were using (not into akouo's own window).
       if (settings.autoPaste && text && !this.hooks.isAppFocused()) {

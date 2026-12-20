@@ -137,6 +137,7 @@ function HistoryItem({ entry, onDelete, onRecleanup }: { entry: HistoryEntry; on
         {entry.pasted && <span className="chip ok">{t('history.pasted')}</span>}
       </div>
       <p className="entry-text">{entry.error ?? entry.text}</p>
+      {entry.note && <p className="entry-note small">{entry.note}</p>}
       {showRaw && entry.rawText && <p className="entry-raw muted">{entry.rawText}</p>}
       {!entry.error && (
         <div className="entry-actions">

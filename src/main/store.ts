@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path'
 import { withDefaults } from '@shared/defaults'
 import { countWords } from '@shared/text'
-import type { HistoryEntry, Settings, Stats } from '@shared/types'
+import type { HistoryEntry, KeyName, Settings, Stats } from '@shared/types'
 
 // Everything lives in the app's own data folder on this computer. Nothing is sent anywhere.
 export const dataDir = () => app.getPath('userData')
@@ -38,30 +38,36 @@ export function getSettings(): Settings {
   if (!settingsCache) settingsCache = withDefaults(readJson<Partial<Settings>>(settingsFile(), {}))
   // Reflect whether keys are saved without ever exposing them.
   const secrets = readSecrets()
-  settingsCache.ai.hasKey = !!secrets.aiKey
-  settingsCache.openaiTranscription.hasKey = !!secrets.transcriptionKey
+  settingsCache.savedKeys = Object.fromEntries(Object.keys(secrets).map((k) => [k, true]))
   return settingsCache
 }
 
 export function updateSettings(patch: Partial<Settings>): Settings {
-  const next = withDefaults({ ...getSettings(), ...patch })
+  const { savedKeys: _ignored, ...rest } = { ...getSettings(), ...patch }
+  const next = withDefaults(rest)
   settingsCache = next
   writeJson(settingsFile(), next)
   return getSettings()
 }
 
 // ---------- Secrets (API keys), encrypted with the OS keychain when available ----------
-type Secrets = { aiKey?: string; transcriptionKey?: string }
+type Secrets = Partial<Record<KeyName, string>>
 const secretsFile = () => join(dataDir(), 'secrets.json')
 
 function readSecrets(): Secrets {
   const raw = readJson<Record<string, string>>(secretsFile(), {})
+  // Keys saved by the first version used two generic names.
+  if (raw.aiKey && !raw.local) raw.local = raw.aiKey
+  if (raw.transcriptionKey && !raw.groq) raw.groq = raw.transcriptionKey
+  delete raw.aiKey
+  delete raw.transcriptionKey
   const out: Secrets = {}
   for (const [k, v] of Object.entries(raw)) {
     try {
       out[k as keyof Secrets] = safeStorage.isEncryptionAvailable()
         ? safeStorage.decryptString(Buffer.from(v, 'base64'))
         : Buffer.from(v, 'base64').toString('utf8')
+      if (!out[k as keyof Secrets]) delete out[k as keyof Secrets]
     } catch {
       /* unreadable key: treat as missing */
     }
@@ -69,11 +75,11 @@ function readSecrets(): Secrets {
   return out
 }
 
-export function getSecret(name: keyof Secrets): string {
+export function getSecret(name: KeyName): string {
   return readSecrets()[name] ?? ''
 }
 
-export function setSecret(name: keyof Secrets, value: string): void {
+export function setSecret(name: KeyName, value: string): void {
   const raw = readJson<Record<string, string>>(secretsFile(), {})
   if (!value) delete raw[name]
   else
