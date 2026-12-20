@@ -1,0 +1,7 @@
+node_modules/
+out/
+dist/
+bin/
+*.log
+.DS_Store
+.whisper.cpp/

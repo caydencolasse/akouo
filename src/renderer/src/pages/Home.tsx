@@ -1,0 +1,150 @@
+import { useEffect, useState } from 'react'
+import type { EngineStatus, HistoryEntry, Stats, StatusEvent } from '@shared/types'
+import { countWords } from '@shared/text'
+import { useT } from '../i18n'
+import { keyLabel, shortcutLabel, timeAgo, useApp } from '../state'
+import { Card, Notice, PageHeader } from '../components/ui'
+import { Icon } from '../components/Icon'
+
+export function Home() {
+  const t = useT()
+  const { settings, go } = useApp()
+  const [stats, setStats] = useState<Stats | null>(null)
+  const [recent, setRecent] = useState<HistoryEntry[]>([])
+  const [engine, setEngine] = useState<EngineStatus | null>(null)
+  const [perms, setPerms] = useState<{ microphone: string; accessibility: boolean } | null>(null)
+  const [status, setStatus] = useState<StatusEvent>({ state: 'idle' })
+  const [last, setLast] = useState<HistoryEntry | null>(null)
+  const platform = window.akuou.app.platform
+
+  const refresh = () => {
+    window.akuou.history.stats().then(setStats)
+    window.akuou.history.list().then((h) => {
+      setRecent(h.slice(0, 5))
+      setLast((prev) => prev ?? h[0] ?? null)
+    })
+    window.akuou.engine.status().then(setEngine)
+    window.akuou.app.permissions().then(setPerms)
+  }
+
+  useEffect(() => {
+    refresh()
+    const offs = [
+      window.akuou.dictation.onStatus(setStatus),
+      window.akuou.history.onAdded((e) => {
+        setLast(e)
+        refresh()
+      })
+    ]
+    return () => offs.forEach((o) => o())
+  }, [settings.whisperModel, settings.engine])
+
+  const usingLocal = settings.engine === 'whispercpp'
+  const steps = [
+    usingLocal && { done: !!engine?.whisperBinary, label: t('home.setup.whisper'), fix: () => go('models') },
+    usingLocal && { done: !!engine?.modelPresent, label: t('home.setup.model'), fix: () => go('models') },
+    { done: perms?.microphone === 'granted', label: t('home.setup.mic'), fix: () => window.akuou.app.openPrivacySettings('microphone') },
+    platform === 'darwin' && {
+      done: !!perms?.accessibility,
+      label: t('home.setup.access'),
+      fix: () => window.akuou.app.requestAccessibility().then(refresh)
+    }
+  ].filter(Boolean) as { done: boolean; label: string; fix: () => void }[]
+  const pending = steps.filter((s) => !s.done)
+
+  const recording = status.state === 'recording'
+  const busy = status.state === 'transcribing' || status.state === 'cleaning'
+  const howto = t('home.howto', {
+    key: settings.recordingMode === 'toggle' ? '—' : keyLabel(settings.pushToTalkKey, platform),
+    hotkey: settings.recordingMode === 'push-to-talk' ? '—' : shortcutLabel(settings.toggleHotkey, platform)
+  })
+
+  return (
+    <div className="page">
+      <PageHeader title={t('home.title')} subtitle={howto} />
+
+      {engine && perms && pending.length > 0 && (
+        <Card title={t('home.setup')} className="setup">
+          <ul className="checklist">
+            {steps.map((s) => (
+              <li key={s.label} className={s.done ? 'done' : ''}>
+                <span className="check">{s.done ? <Icon name="check" size={14} /> : null}</span>
+                <span className="grow">{s.label}</span>
+                {!s.done && (
+                  <button className="btn small" onClick={s.fix}>
+                    {t('home.setup.fix')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <div className="hero card">
+        <button
+          className={`mic-button ${recording ? 'recording' : ''} ${busy ? 'busy' : ''}`}
+          onClick={() => window.akuou.dictation.toggle()}
+          disabled={busy}
+          aria-label={recording ? t('home.stop') : t('home.try')}
+        >
+          <Icon name="mic" size={30} />
+        </button>
+        <div className="grow">
+          <div className="hero-state">{recording ? t('home.stop') : busy ? t(`state.${status.state}` as never) : t('home.try')}</div>
+          <div className="muted small">{t('home.lastResult')}</div>
+          <div className="last-result">
+            {status.state === 'error' ? (
+              <Notice kind="error">{status.message}</Notice>
+            ) : last?.error ? (
+              <Notice kind="error">{last.error}</Notice>
+            ) : (
+              last?.text || <span className="muted">—</span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {stats && (
+        <div className="stats">
+          <Stat label={t('home.stats.today')} value={stats.wordsToday.toLocaleString()} />
+          <Stat label={t('home.stats.total')} value={stats.totalWords.toLocaleString()} />
+          <Stat label={t('home.stats.wpm')} value={String(stats.avgWpm || '—')} />
+          <Stat label={t('home.stats.saved')} value={stats.minutesSaved.toLocaleString()} />
+        </div>
+      )}
+
+      <Card>
+        <div className="card-head">
+          <h2>{t('home.recent')}</h2>
+          <button className="btn ghost small" onClick={() => go('history')}>
+            {t('home.seeAll')}
+          </button>
+        </div>
+        {recent.length === 0 ? (
+          <p className="muted">{t('history.empty')}</p>
+        ) : (
+          <ul className="recent">
+            {recent.map((e) => (
+              <li key={e.id}>
+                <span className={`grow ${e.error ? 'error-text' : ''}`}>{e.error ?? e.text}</span>
+                <span className="muted small nowrap">
+                  {t('history.words', { n: countWords(e.text) })} · {timeAgo(e.createdAt, settings.uiLanguage)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="stat card">
+      <div className="stat-value">{value}</div>
+      <div className="muted small">{label}</div>
+    </div>
+  )
+}

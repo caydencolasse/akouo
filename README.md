@@ -1,0 +1,93 @@
+# Akuou
+
+**Private, local, multilingual voice dictation for your desktop.** Hold a key, speak, let go, and your words are typed wherever your cursor is: email, Slack, docs, the terminal, anything.
+
+Akuou is an open alternative to Wispr Flow, built in the spirit of [OpenWhispr](https://github.com/OpenWhispr/openwhispr) and [FreeFlow](https://github.com/zachlatta/freeflow). By default nothing leaves your computer: speech is turned into text by [whisper.cpp](https://github.com/ggml-org/whisper.cpp) running on your own machine.
+
+- **Dictate anywhere.** Hold **Right Alt / Right Option** to talk, or press **Ctrl/⌘ + Shift + Space** to start and stop hands-free. **Esc** cancels.
+- **99 languages.** Auto-detects what you're speaking, or pin a language. Optionally translate into English (offline) or into any language (with AI cleanup).
+- **Clean text, not raw transcripts.** Fillers ("um", "euh", "えーと"…) are removed, spacing and capitals fixed. Say "new line" or "new paragraph". Turn on AI cleanup to fix grammar, drop false starts and format lists, using a local model (Ollama, LM Studio) or your own cloud key.
+- **Transcription history.** Search, filter by language, copy, re-clean, see the original, export to Markdown, CSV or JSON.
+- **Dictionary.** Custom vocabulary (names, brands, jargon) and replacements ("my email" → `you@company.com`).
+- **Connections.** Swap the engine for any OpenAI-compatible speech server (local Speaches, or Groq/OpenAI with your key), pick an AI cleanup provider, and send every transcription to a webhook (Zapier, Make, n8n).
+- **App in 7 languages.** English, Español, Français, Deutsch, Português, 日本語, 中文.
+- **Mac, Windows and Linux.** Light and dark mode, tray icon, floating recording pill, start/stop sounds, launch at login.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```bash
+git clone https://github.com/caydencolasse/akuou.git
+cd akuou
+npm install
+npm run dev
+```
+
+Then install the speech engine (one time):
+
+| Computer | How |
+| --- | --- |
+| Mac | `brew install whisper-cpp` (or `npm run setup:whisper` to build it into the app folder) |
+| Windows | Download `whisper-bin-x64.zip` from the [whisper.cpp releases](https://github.com/ggml-org/whisper.cpp/releases), unzip, and in **Akuou → Models** click **whisper-cli…** and pick `whisper-cli.exe` |
+| Linux | `npm run setup:whisper` (needs `git`, `cmake` and `build-essential`) |
+
+Open **Models** and download a model. **Base** (142 MB) is fast and a good first try; **Large v3 Turbo (compressed)** (574 MB) is the most accurate multilingual choice for everyday use.
+
+**Permissions on a Mac.** Allow **Microphone** when asked, and add Akuou (or your Terminal while developing) under **System Settings → Privacy & Security → Accessibility** so it can paste and hear the hold-to-talk key. The Home page shows a checklist with a **Fix** button for each.
+
+### Build an installer
+
+```bash
+npm run setup:whisper   # optional: bundles whisper-cli inside the app
+npm run dist:mac        # or dist:win / dist:linux
+```
+
+Installers land in `dist/`. To ship to other people you'll want to code-sign them (Apple Developer ID for Mac, a code-signing certificate for Windows).
+
+## How it works
+
+```
+ hold key ──▶ floating pill records the mic (16 kHz WAV)
+                    │
+                    ▼
+   speech-to-text: whisper.cpp on your computer   (or any OpenAI-compatible server)
+                    │  text + detected language
+                    ▼
+   cleanup: offline rules ─▶ optional AI model (Ollama / LM Studio / cloud)
+                    │  dictionary, voice commands, translation
+                    ▼
+   paste at your cursor · save to history · optional webhook
+```
+
+| Folder | What's in it |
+| --- | --- |
+| `src/main/` | The background app: hotkeys (`hotkeys.ts`), the dictation pipeline (`dictation.ts`), speech engines (`transcribe/`), cleanup (`cleanup.ts`), pasting (`paste.ts`), model downloads (`models.ts`), saved data (`store.ts`) |
+| `src/preload/` | The safe bridge between the UI and the background app |
+| `src/renderer/` | The UI (React): Home, History, Dictionary, Models, Connections, Settings, and the recording pill (`overlay.tsx`, `recorder.ts`) |
+| `src/shared/` | Code used on both sides: settings, languages, model list, text cleanup, WAV encoding |
+| `tests/` | Unit tests (`npm test`) |
+
+**Your data** lives in the app's data folder (Settings → Open data folder): `settings.json`, `history.json`, downloaded models, and `secrets.json` with any API keys, encrypted with your system keychain. Audio is deleted right after transcription unless you turn on **Keep audio recordings**.
+
+## Development
+
+```bash
+npm run dev        # run with live reload
+npm test           # unit tests
+npm run typecheck  # type check everything
+npm run build      # production build into out/
+```
+
+## Roadmap ideas
+
+- Edit mode: highlight text and say "make this shorter" or "turn this into bullets"
+- Per-app styles (casual in Slack, formal in email) using the focused app's name
+- Streaming transcription so words appear while you speak
+- Voice activity detection (whisper.cpp `--vad`) to trim silence
+- Bundled whisper.cpp builds in CI for one-click installs on every platform
+- Auto-update via GitHub Releases
+
+## License
+
+MIT

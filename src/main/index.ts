@@ -1,0 +1,302 @@
+import { BrowserWindow, Menu, Tray, app, clipboard, dialog, ipcMain, nativeImage, screen, session, shell, systemPreferences } from 'electron'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import type { HistoryEntry, Settings, StatusEvent } from '@shared/types'
+import { cleanup, testServer } from './cleanup'
+import { Dictation } from './dictation'
+import { applyHotkeys, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
+import { cancelDownload, deleteModel, downloadModel, listModels } from './models'
+import {
+  dataDir,
+  deleteHistory,
+  getHistory,
+  getSecret,
+  getSettings,
+  getStats,
+  setSecret,
+  updateHistory,
+  updateSettings
+} from './store'
+import { modelPath, whisperBinary } from './transcribe'
+import { whisperVersion } from './transcribe/whispercpp'
+
+let mainWindow: BrowserWindow | null = null
+let overlay: BrowserWindow | null = null
+let tray: Tray | null = null
+let hideTimer: NodeJS.Timeout | null = null
+let quitting = false
+
+const isDev = !app.isPackaged && !!process.env.ELECTRON_RENDERER_URL
+const preload = join(__dirname, '../preload/index.js')
+
+function loadPage(win: BrowserWindow, page: 'index' | 'overlay') {
+  if (isDev) win.loadURL(`${process.env.ELECTRON_RENDERER_URL}/${page}.html`)
+  else win.loadFile(join(__dirname, `../renderer/${page}.html`))
+}
+
+function broadcast(channel: string, payload: unknown) {
+  for (const w of [mainWindow, overlay]) if (w && !w.isDestroyed()) w.webContents.send(channel, payload)
+}
+
+// ---------- Windows ----------
+function createMainWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1080,
+    height: 720,
+    minWidth: 820,
+    minHeight: 560,
+    show: false,
+    title: 'Akuou',
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    backgroundColor: '#0f1115',
+    icon: join(__dirname, '../../resources/icon.png'),
+    webPreferences: { preload, sandbox: false, contextIsolation: true }
+  })
+  mainWindow.on('ready-to-show', () => mainWindow?.show())
+  mainWindow.on('close', (e) => {
+    // Closing the window keeps Akuou running in the tray so the hotkey keeps working.
+    if (!quitting) {
+      e.preventDefault()
+      mainWindow?.hide()
+    }
+  })
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  loadPage(mainWindow, 'index')
+}
+
+function createOverlay() {
+  const { width, height } = screen.getPrimaryDisplay().workAreaSize
+  const w = 240
+  const h = 64
+  overlay = new BrowserWindow({
+    width: w,
+    height: h,
+    x: Math.round(width / 2 - w / 2),
+    y: height - h - 24,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    focusable: false, // never steal focus from the app you're typing in
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    hasShadow: false,
+    show: false,
+    webPreferences: { preload, sandbox: false, contextIsolation: true, backgroundThrottling: false }
+  })
+  overlay.setAlwaysOnTop(true, 'screen-saver')
+  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  overlay.setIgnoreMouseEvents(true)
+  loadPage(overlay, 'overlay')
+}
+
+function showMain() {
+  if (!mainWindow || mainWindow.isDestroyed()) createMainWindow()
+  mainWindow?.show()
+  mainWindow?.focus()
+}
+
+// ---------- Dictation ----------
+const dictation = new Dictation({
+  broadcast: (e: StatusEvent) => {
+    broadcast('status', e)
+    updateTray(e.state === 'recording')
+  },
+  showOverlay: () => {
+    if (hideTimer) clearTimeout(hideTimer)
+    overlay?.showInactive()
+  },
+  hideOverlay: (delay) => {
+    if (hideTimer) clearTimeout(hideTimer)
+    hideTimer = setTimeout(() => overlay?.hide(), delay)
+  },
+  sendToRecorder: (channel, payload) => overlay?.webContents.send(channel, payload),
+  isAppFocused: () => !!mainWindow?.isFocused(),
+  onEntry: (entry: HistoryEntry) => broadcast('history:added', entry)
+})
+
+function registerHotkeys(settings: Settings) {
+  return applyHotkeys(settings, {
+    onToggle: () => dictation.toggle(),
+    onPushStart: () => dictation.start(),
+    onPushEnd: () => dictation.stop()
+  })
+}
+
+// ---------- Tray ----------
+function trayIcon(recording: boolean) {
+  const dir = join(__dirname, '../../resources')
+  if (process.platform === 'darwin') {
+    const file = join(dir, recording ? 'trayRecordingTemplate.png' : 'trayTemplate.png')
+    const img = existsSync(file) ? nativeImage.createFromPath(file) : nativeImage.createEmpty()
+    img.setTemplateImage(true)
+    return img
+  }
+  const file = join(dir, 'icon.png')
+  return existsSync(file) ? nativeImage.createFromPath(file).resize({ width: 20, height: 20 }) : nativeImage.createEmpty()
+}
+
+function updateTray(recording = false) {
+  if (!tray) return
+  tray.setImage(trayIcon(recording))
+  tray.setToolTip(recording ? 'Akuou — listening…' : 'Akuou')
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: recording ? 'Stop dictation' : 'Start dictation', click: () => dictation.toggle() },
+      { type: 'separator' },
+      { label: 'Open Akuou', click: showMain },
+      { label: 'Quit', click: () => app.quit() }
+    ])
+  )
+}
+
+// ---------- IPC ----------
+function registerIpc() {
+  ipcMain.handle('settings:get', () => getSettings())
+  ipcMain.handle('settings:update', (_e, patch: Partial<Settings>) => {
+    const next = updateSettings(patch)
+    const hotkeys = registerHotkeys(next)
+    if ('launchAtLogin' in patch) app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
+    broadcast('settings:changed', next)
+    return { settings: next, hotkeys }
+  })
+  ipcMain.handle('secret:set', (_e, name: 'aiKey' | 'transcriptionKey', value: string) => {
+    setSecret(name, value)
+    return getSettings()
+  })
+
+  ipcMain.handle('history:list', () => getHistory())
+  ipcMain.handle('history:delete', (_e, ids: string[] | 'all') => deleteHistory(ids))
+  ipcMain.handle('history:update', (_e, id: string, patch: Partial<HistoryEntry>) => updateHistory(id, patch))
+  ipcMain.handle('history:recleanup', async (_e, id: string) => {
+    const entry = getHistory().find((h) => h.id === id)
+    if (!entry || !entry.rawText) return entry
+    const text = await cleanup(getSettings(), entry.rawText, entry.language)
+    return updateHistory(id, { text, cleanup: getSettings().cleanupMode })
+  })
+  ipcMain.handle('stats:get', () => getStats())
+
+  ipcMain.handle('models:list', () => listModels())
+  ipcMain.handle('models:download', async (_e, id: string) => {
+    try {
+      await downloadModel(id, (mid, progress) => broadcast('models:progress', { id: mid, progress }))
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, message: (e as Error).message }
+    } finally {
+      broadcast('models:changed', listModels())
+    }
+  })
+  ipcMain.handle('models:cancel', (_e, id: string) => cancelDownload(id))
+  ipcMain.handle('models:delete', (_e, id: string) => {
+    deleteModel(id)
+    return listModels()
+  })
+
+  ipcMain.handle('engine:status', async () => {
+    const s = getSettings()
+    const bin = whisperBinary(s)
+    const mp = modelPath(s.whisperModel)
+    return {
+      whisperBinary: bin,
+      whisperVersion: bin ? await whisperVersion(bin) : null,
+      modelPresent: !!mp && existsSync(mp),
+      pushToTalkAvailable: pushToTalkAvailable(),
+      platform: process.platform
+    }
+  })
+
+  ipcMain.handle('dictation:toggle', () => dictation.toggle())
+  ipcMain.handle('dictation:cancel', () => dictation.cancel())
+  ipcMain.handle('dictation:state', () => dictation.current)
+
+  // From the recorder (overlay) window.
+  ipcMain.handle('recorder:audio', (_e, wav: Uint8Array, durationMs: number, level: number) =>
+    dictation.handleAudio(new Uint8Array(wav), durationMs, level)
+  )
+  ipcMain.handle('recorder:error', (_e, message: string) => dictation.recorderFailed(message))
+
+  ipcMain.handle('test:ai', async () => {
+    const s = getSettings()
+    return testServer(s.ai.baseUrl, getSecret('aiKey'))
+  })
+  ipcMain.handle('test:transcription', async () => {
+    const s = getSettings()
+    return testServer(s.openaiTranscription.baseUrl, getSecret('transcriptionKey'))
+  })
+  ipcMain.handle('test:webhook', async () => {
+    const { webhook } = getSettings()
+    try {
+      const res = await fetch(webhook.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ test: true, text: 'Hello from Akuou', createdAt: new Date().toISOString() }),
+        signal: AbortSignal.timeout(8000)
+      })
+      return { ok: res.ok, message: res.ok ? 'Webhook received the test message' : `Webhook answered ${res.status}` }
+    } catch (e) {
+      return { ok: false, message: (e as Error).message }
+    }
+  })
+  ipcMain.handle('app:pickFile', async (_e, title: string) => {
+    const r = await dialog.showOpenDialog({ title, properties: ['openFile'] })
+    return r.canceled ? null : r.filePaths[0]
+  })
+  ipcMain.handle('app:copy', (_e, text: string) => clipboard.writeText(text))
+  ipcMain.handle('app:openDataFolder', () => shell.openPath(dataDir()))
+  ipcMain.handle('app:openExternal', (_e, url: string) => {
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url)
+  })
+  ipcMain.handle('app:openPrivacySettings', (_e, pane: 'microphone' | 'accessibility') => {
+    if (process.platform === 'darwin') {
+      const id = pane === 'microphone' ? 'Privacy_Microphone' : 'Privacy_Accessibility'
+      void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${id}`)
+    } else if (process.platform === 'win32' && pane === 'microphone') {
+      void shell.openExternal('ms-settings:privacy-microphone')
+    }
+  })
+  ipcMain.handle('app:permissions', () => ({
+    microphone: process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('microphone') : 'granted',
+    accessibility: process.platform === 'darwin' ? systemPreferences.isTrustedAccessibilityClient(false) : true
+  }))
+  ipcMain.handle('app:requestAccessibility', () =>
+    process.platform === 'darwin' ? systemPreferences.isTrustedAccessibilityClient(true) : true
+  )
+}
+
+// ---------- Startup ----------
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) app.quit()
+app.on('second-instance', showMain)
+
+app.whenReady().then(async () => {
+  if (process.platform === 'darwin') {
+    await systemPreferences.askForMediaAccess('microphone').catch(() => false)
+  }
+  // Allow the microphone for our own windows only.
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'))
+
+  // Keep the native menu on macOS (Edit shortcuts); hide the File/Edit bar elsewhere.
+  if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
+  registerIpc()
+  createOverlay()
+  createMainWindow()
+  tray = new Tray(trayIcon(false))
+  tray.on('click', showMain)
+  updateTray(false)
+
+  const settings = getSettings()
+  registerHotkeys(settings)
+})
+
+app.on('activate', showMain)
+app.on('before-quit', () => {
+  quitting = true
+})
+app.on('will-quit', shutdownHotkeys)
+app.on('window-all-closed', () => {
+  /* stay in the tray */
+})

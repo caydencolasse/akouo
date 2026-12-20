@@ -1,0 +1,25 @@
+appId: com.akuou.app
+productName: Akuou
+directories:
+  buildResources: resources
+  output: dist
+files:
+  - out/**
+  - resources/**
+  - package.json
+extraResources:
+  - from: bin
+    to: bin
+    filter: ["**/*"]
+asarUnpack:
+  - "**/node_modules/uiohook-napi/**"
+mac:
+  category: public.app-category.productivity
+  target: [dmg]
+  extendInfo:
+    NSMicrophoneUsageDescription: Akuou listens only while you hold the dictation key, and transcribes on your computer.
+win:
+  target: [nsis]
+linux:
+  target: [AppImage, deb]
+  category: Utility
