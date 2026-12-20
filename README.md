@@ -1,4 +1,4 @@
-# Akuou
+# Akouo
 
 **Private, local, multilingual voice dictation for your desktop.** Hold a key, speak, let go, and your words are typed wherever your cursor is: email, Slack, docs, the terminal, anything.
 
