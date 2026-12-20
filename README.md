@@ -18,8 +18,8 @@ akouo is an open alternative to Wispr Flow. By default nothing leaves your compu
 You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
-git clone https://github.com/caydencolasse/akuou.git
-cd akuou
+git clone https://github.com/caydencolasse/akouo.git
+cd akouo
 npm install
 npm run dev
 ```
