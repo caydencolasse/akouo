@@ -2,7 +2,7 @@
 
 **Private, local, multilingual voice dictation for your desktop.** Hold a key, speak, let go, and your words are typed wherever your cursor is: email, Slack, docs, the terminal, anything.
 
-Akuou is an open alternative to Wispr Flow, built in the spirit of [OpenWhispr](https://github.com/OpenWhispr/openwhispr) and [FreeFlow](https://github.com/zachlatta/freeflow). By default nothing leaves your computer: speech is turned into text by [whisper.cpp](https://github.com/ggml-org/whisper.cpp) running on your own machine.
+Akuou is an open alternative to Wispr Flow. By default nothing leaves your computer: speech is turned into text by running on your own machine.
 
 - **Dictate anywhere.** Hold **Right Alt / Right Option** to talk, or press **Ctrl/⌘ + Shift + Space** to start and stop hands-free. **Esc** cancels.
 - **99 languages.** Auto-detects what you're speaking, or pin a language. Optionally translate into English (offline) or into any language (with AI cleanup).
