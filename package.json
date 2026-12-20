@@ -1,6 +1,6 @@
 {
-  "name": "akuou",
-  "productName": "Akuou",
+  "name": "akouo",
+  "productName": "akouo",
   "version": "0.1.0",
   "description": "Private, local, multilingual voice dictation for your desktop. Hold a key, speak, and your words appear wherever you type.",
   "main": "out/main/index.js",
@@ -20,6 +20,7 @@
     "dist:linux": "electron-vite build && electron-builder --linux"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
     "uiohook-napi": "^1.5.5"
   },
   "devDependencies": {

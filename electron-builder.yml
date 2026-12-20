@@ -1,5 +1,5 @@
-appId: com.akuou.app
-productName: Akuou
+appId: tech.atitan.akouo
+productName: akouo
 directories:
   buildResources: resources
   output: dist
@@ -17,7 +17,7 @@ mac:
   category: public.app-category.productivity
   target: [dmg]
   extendInfo:
-    NSMicrophoneUsageDescription: Akuou listens only while you hold the dictation key, and transcribes on your computer.
+    NSMicrophoneUsageDescription: akouo listens only while you hold the dictation key, and transcribes on your computer.
 win:
   target: [nsis]
 linux:

@@ -2,7 +2,7 @@
 
 **Private, local, multilingual voice dictation for your desktop.** Hold a key, speak, let go, and your words are typed wherever your cursor is: email, Slack, docs, the terminal, anything.
 
-Akuou is an open alternative to Wispr Flow. By default nothing leaves your computer: speech is turned into text by running on your own machine.
+akouo is an open alternative to Wispr Flow. By default nothing leaves your computer: speech is turned into text by running on your own machine.
 
 - **Dictate anywhere.** Hold **Right Alt / Right Option** to talk, or press **Ctrl/⌘ + Shift + Space** to start and stop hands-free. **Esc** cancels.
 - **99 languages.** Auto-detects what you're speaking, or pin a language. Optionally translate into English (offline) or into any language (with AI cleanup).
@@ -29,12 +29,12 @@ Then install the speech engine (one time):
 | Computer | How |
 | --- | --- |
 | Mac | `brew install whisper-cpp` (or `npm run setup:whisper` to build it into the app folder) |
-| Windows | Download `whisper-bin-x64.zip` from the [whisper.cpp releases](https://github.com/ggml-org/whisper.cpp/releases), unzip, and in **Akuou → Models** click **whisper-cli…** and pick `whisper-cli.exe` |
+| Windows | Download `whisper-bin-x64.zip` from the [whisper.cpp releases](https://github.com/ggml-org/whisper.cpp/releases), unzip, and in **akouo → Models** click **whisper-cli…** and pick `whisper-cli.exe` |
 | Linux | `npm run setup:whisper` (needs `git`, `cmake` and `build-essential`) |
 
 Open **Models** and download a model. **Base** (142 MB) is fast and a good first try; **Large v3 Turbo (compressed)** (574 MB) is the most accurate multilingual choice for everyday use.
 
-**Permissions on a Mac.** Allow **Microphone** when asked, and add Akuou (or your Terminal while developing) under **System Settings → Privacy & Security → Accessibility** so it can paste and hear the hold-to-talk key. The Home page shows a checklist with a **Fix** button for each.
+**Permissions on a Mac.** Allow **Microphone** when asked, and add akouo (or your Terminal while developing) under **System Settings → Privacy & Security → Accessibility** so it can paste and hear the hold-to-talk key. The Home page shows a checklist with a **Fix** button for each.
 
 ### Build an installer
 
@@ -69,6 +69,10 @@ Installers land in `dist/`. To ship to other people you'll want to code-sign the
 | `tests/` | Unit tests (`npm test`) |
 
 **Your data** lives in the app's data folder (Settings → Open data folder): `settings.json`, `history.json`, downloaded models, and `secrets.json` with any API keys, encrypted with your system keychain. Audio is deleted right after transcription unless you turn on **Keep audio recordings**.
+
+## Design
+
+The UI follows the connectR PRO portal so akouo feels like part of the aTitan family: a dark-first near-black canvas, borderless graphite cards, one brand-blue accent (#3A5AE0, always with white text), pill buttons, a floating glass sidebar over soft blue, coral and teal ambient light, and soft-tinted status pills. A light theme is in Settings. Type is DM Sans throughout, bundled with the app so it works offline. All colours are tokens at the top of `src/renderer/src/styles.css`.
 
 ## Development
 

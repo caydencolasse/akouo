@@ -57,7 +57,7 @@ export function Connections() {
             model={settings.openaiTranscription.model}
             hasKey={settings.openaiTranscription.hasKey}
             onSave={(baseUrl, model) => update({ openaiTranscription: { ...settings.openaiTranscription, baseUrl, model } })}
-            onTest={() => window.akuou.test.transcription()}
+            onTest={() => window.akouo.test.transcription()}
           />
         )}
       </Card>
@@ -70,7 +70,7 @@ export function Connections() {
           model={settings.ai.model}
           hasKey={settings.ai.hasKey}
           onSave={(baseUrl, model) => update({ ai: { ...settings.ai, baseUrl, model }, cleanupMode: 'ai' })}
-          onTest={() => window.akuou.test.ai()}
+          onTest={() => window.akouo.test.ai()}
         />
         <PromptEditor />
       </Card>
@@ -101,7 +101,7 @@ function ServerForm(props: {
   const save = async () => {
     await props.onSave(baseUrl.trim(), model.trim())
     if (key) {
-      await window.akuou.settings.setSecret(props.kind === 'ai' ? 'aiKey' : 'transcriptionKey', key.trim())
+      await window.akouo.settings.setSecret(props.kind === 'ai' ? 'aiKey' : 'transcriptionKey', key.trim())
       setKey('')
     }
     setSaved(true)
@@ -159,7 +159,7 @@ function ServerForm(props: {
         {props.hasKey && (
           <button
             className="btn ghost small danger"
-            onClick={() => window.akuou.settings.setSecret(props.kind === 'ai' ? 'aiKey' : 'transcriptionKey', '').then(() => props.onSave(baseUrl, model))}
+            onClick={() => window.akouo.settings.setSecret(props.kind === 'ai' ? 'aiKey' : 'transcriptionKey', '').then(() => props.onSave(baseUrl, model))}
           >
             Remove key
           </button>
@@ -211,7 +211,7 @@ function WebhookForm() {
           disabled={!url}
           onClick={async () => {
             await update({ webhook: { ...settings.webhook, url: url.trim() } })
-            setResult(await window.akuou.test.webhook())
+            setResult(await window.akouo.test.webhook())
           }}
         >
           {t('conn.test')}

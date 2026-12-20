@@ -9,7 +9,7 @@ const fake = resolve(__dirname, 'fixtures/fake-whisper.sh')
 
 describe('whisper.cpp runner', () => {
   it('runs the engine, reads its JSON and reports the detected language', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'akuou-test-'))
+    const dir = mkdtempSync(join(tmpdir(), 'akouo-test-'))
     const wav = join(dir, 'a.wav')
     writeFileSync(wav, encodeWav(new Float32Array(16000)))
     const res = await transcribeWhisperCpp(fake, '/models/ggml-base.bin', wav, { language: 'auto', translate: false, threads: 2 })

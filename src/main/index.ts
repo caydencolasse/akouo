@@ -46,15 +46,15 @@ function createMainWindow() {
     minWidth: 820,
     minHeight: 560,
     show: false,
-    title: 'Akuou',
+    title: 'akouo',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    backgroundColor: '#0f1115',
+    backgroundColor: '#101012',
     icon: join(__dirname, '../../resources/icon.png'),
     webPreferences: { preload, sandbox: false, contextIsolation: true }
   })
   mainWindow.on('ready-to-show', () => mainWindow?.show())
   mainWindow.on('close', (e) => {
-    // Closing the window keeps Akuou running in the tray so the hotkey keeps working.
+    // Closing the window keeps akouo running in the tray so the hotkey keeps working.
     if (!quitting) {
       e.preventDefault()
       mainWindow?.hide()
@@ -142,12 +142,12 @@ function trayIcon(recording: boolean) {
 function updateTray(recording = false) {
   if (!tray) return
   tray.setImage(trayIcon(recording))
-  tray.setToolTip(recording ? 'Akuou — listening…' : 'Akuou')
+  tray.setToolTip(recording ? 'akouo — listening…' : 'akouo')
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: recording ? 'Stop dictation' : 'Start dictation', click: () => dictation.toggle() },
       { type: 'separator' },
-      { label: 'Open Akuou', click: showMain },
+      { label: 'Open akouo', click: showMain },
       { label: 'Quit', click: () => app.quit() }
     ])
   )
@@ -233,7 +233,7 @@ function registerIpc() {
       const res = await fetch(webhook.url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ test: true, text: 'Hello from Akuou', createdAt: new Date().toISOString() }),
+        body: JSON.stringify({ test: true, text: 'Hello from akouo', createdAt: new Date().toISOString() }),
         signal: AbortSignal.timeout(8000)
       })
       return { ok: res.ok, message: res.ok ? 'Webhook received the test message' : `Webhook answered ${res.status}` }

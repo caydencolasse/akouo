@@ -11,10 +11,10 @@ export function SettingsPage() {
   const [mics, setMics] = useState<MediaDeviceInfo[]>([])
   const [pushAvailable, setPushAvailable] = useState(true)
   const [shortcutError, setShortcutError] = useState(false)
-  const platform = window.akuou.app.platform
+  const platform = window.akouo.app.platform
 
   useEffect(() => {
-    window.akuou.engine.status().then((e) => setPushAvailable(e.pushToTalkAvailable))
+    window.akouo.engine.status().then((e) => setPushAvailable(e.pushToTalkAvailable))
     // Labels are only available after microphone permission was granted once.
     navigator.mediaDevices
       .enumerateDevices()
@@ -147,7 +147,7 @@ export function SettingsPage() {
           />
         </Row>
         <div className="button-row">
-          <button className="btn ghost" onClick={() => window.akuou.app.openDataFolder()}>
+          <button className="btn ghost" onClick={() => window.akouo.app.openDataFolder()}>
             {t('set.openData')}
           </button>
         </div>
@@ -160,7 +160,7 @@ export function SettingsPage() {
 function ShortcutInput({ value, onChange }: { value: string; onChange: (accel: string) => void }) {
   const t = useT()
   const [listening, setListening] = useState(false)
-  const platform = window.akuou.app.platform
+  const platform = window.akouo.app.platform
 
   const onKeyDown = (e: KeyboardEvent) => {
     e.preventDefault()

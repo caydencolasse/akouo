@@ -1,3 +1,4 @@
+import '@fontsource-variable/dm-sans'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { StatusEvent } from '@shared/types'
@@ -14,7 +15,7 @@ function Overlay() {
   const raf = useRef(0)
 
   useEffect(() => {
-    const api = window.akuou
+    const api = window.akouo
     const offs = [
       api.dictation.onStatus(setStatus),
       api.recorder.onStart(async ({ microphoneId, playSounds }) => {

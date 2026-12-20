@@ -77,6 +77,6 @@ const api = {
   }
 }
 
-export type AkuouApi = typeof api
+export type AkouoApi = typeof api
 
-contextBridge.exposeInMainWorld('akuou', api)
+contextBridge.exposeInMainWorld('akouo', api)

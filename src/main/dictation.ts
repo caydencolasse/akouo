@@ -22,8 +22,8 @@ const MIN_DURATION_MS = 350
 const MIN_LEVEL = 0.003 // below this the recording is silence
 
 const FRIENDLY_ERRORS: Record<string, string> = {
-  WHISPER_MISSING: 'whisper.cpp is not installed. Open Akuou → Models to set it up.',
-  MODEL_MISSING: 'The selected speech model is not downloaded. Open Akuou → Models to download it.'
+  WHISPER_MISSING: 'whisper.cpp is not installed. Open akouo → Models to set it up.',
+  MODEL_MISSING: 'The selected speech model is not downloaded. Open akouo → Models to download it.'
 }
 
 export class Dictation {
@@ -91,7 +91,7 @@ export class Dictation {
     }
 
     const id = randomUUID()
-    const wavPath = settings.keepAudio ? join(audioDir(), `${id}.wav`) : join(tmpdir(), `akuou-${id}.wav`)
+    const wavPath = settings.keepAudio ? join(audioDir(), `${id}.wav`) : join(tmpdir(), `akouo-${id}.wav`)
     writeFileSync(wavPath, wav)
     const t0 = Date.now()
     const base: HistoryEntry = {
@@ -121,7 +121,7 @@ export class Dictation {
       const text = await cleanup(settings, result.text, result.language)
       const entry: HistoryEntry = { ...base, rawText: result.text, text, language: result.language, processingMs: Date.now() - t0 }
 
-      // Paste into whatever app you were using (not into Akuou's own window).
+      // Paste into whatever app you were using (not into akouo's own window).
       if (settings.autoPaste && text && !this.hooks.isAppFocused()) {
         entry.pasted = await pasteText(text, {
           restoreClipboard: settings.restoreClipboard,

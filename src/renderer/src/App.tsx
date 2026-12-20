@@ -24,8 +24,8 @@ export function App() {
   const [page, setPage] = useState<Page>('home')
 
   useEffect(() => {
-    window.akuou.settings.get().then(setSettings)
-    return window.akuou.settings.onChange(setSettings)
+    window.akouo.settings.get().then(setSettings)
+    return window.akouo.settings.onChange(setSettings)
   }, [])
 
   // Apply light / dark theme.
@@ -41,7 +41,7 @@ export function App() {
   }, [settings?.theme])
 
   const update = useCallback(async (patch: Partial<Settings>) => {
-    const res = await window.akuou.settings.update(patch)
+    const res = await window.akouo.settings.update(patch)
     setSettings(res.settings)
     return res.hotkeys
   }, [])
@@ -52,14 +52,16 @@ export function App() {
   return (
     <I18n.Provider value={t}>
       <AppContext.Provider value={{ settings, update, go: setPage }}>
+        <div className="ambient" aria-hidden />
         <div className="shell">
           <aside className="sidebar">
             <div className="brand">
-              <div className="logo">a</div>
-              <div>
-                <div className="brand-name">Akuou</div>
-                <div className="brand-tag">{t('tagline')}</div>
+              <div className="logo" aria-hidden>
+                <span />
+                <span />
+                <span />
               </div>
+              <div className="brand-name">akouo</div>
             </div>
             <nav>
               {NAV.map((n) => (
@@ -89,8 +91,8 @@ function StatusBadge() {
   const t = useT()
   const [status, setStatus] = useState<StatusEvent>({ state: 'idle' })
   useEffect(() => {
-    window.akuou.dictation.state().then((state) => setStatus({ state }))
-    return window.akuou.dictation.onStatus(setStatus)
+    window.akouo.dictation.state().then((state) => setStatus({ state }))
+    return window.akouo.dictation.onStatus(setStatus)
   }, [])
   return (
     <div className={`status status-${status.state}`} title={status.message}>

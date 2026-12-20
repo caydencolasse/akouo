@@ -1,7 +1,7 @@
-import type { AkuouApi } from './index'
+import type { AkouoApi } from './index'
 
 declare global {
   interface Window {
-    akuou: AkuouApi
+    akouo: AkouoApi
   }
 }

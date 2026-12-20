@@ -13,22 +13,22 @@ export function Models() {
   const [models, setModels] = useState<ModelState[]>([])
   const [engine, setEngine] = useState<EngineStatus | null>(null)
   const [error, setError] = useState('')
-  const platform = window.akuou.app.platform
+  const platform = window.akouo.app.platform
 
   const refresh = () => {
-    window.akuou.models.list().then(setModels)
-    window.akuou.engine.status().then(setEngine)
+    window.akouo.models.list().then(setModels)
+    window.akouo.engine.status().then(setEngine)
   }
 
   useEffect(() => {
     refresh()
     const offs = [
-      window.akuou.models.onProgress(({ id, progress }) =>
+      window.akouo.models.onProgress(({ id, progress }) =>
         setModels((prev) => prev.map((m) => (m.id === id ? { ...m, downloading: progress < 1, progress } : m)))
       ),
-      window.akuou.models.onChange((m) => {
+      window.akouo.models.onChange((m) => {
         setModels(m)
-        window.akuou.engine.status().then(setEngine)
+        window.akouo.engine.status().then(setEngine)
       })
     ]
     return () => offs.forEach((o) => o())
@@ -37,14 +37,14 @@ export function Models() {
   const download = async (id: string) => {
     setError('')
     setModels((prev) => prev.map((m) => (m.id === id ? { ...m, downloading: true, progress: 0 } : m)))
-    const res = await window.akuou.models.download(id)
+    const res = await window.akouo.models.download(id)
     if (!res.ok && res.message && !/abort/i.test(res.message)) setError(res.message)
     // Pick the first model you download automatically.
     if (res.ok && !models.some((m) => m.downloaded)) await update({ whisperModel: id })
   }
 
   const pickBinary = async () => {
-    const path = await window.akuou.app.pickFile('Choose whisper-cli')
+    const path = await window.akouo.app.pickFile('Choose whisper-cli')
     if (path) await update({ whisperBinaryPath: path })
   }
 
@@ -71,7 +71,7 @@ export function Models() {
             <button className="btn ghost" onClick={pickBinary}>
               whisper-cli…
             </button>
-            <button className="btn ghost" onClick={() => window.akuou.app.openExternal(RELEASES)}>
+            <button className="btn ghost" onClick={() => window.akouo.app.openExternal(RELEASES)}>
               {t('models.openReleases')}
             </button>
             <button className="btn ghost" onClick={refresh}>
@@ -112,7 +112,7 @@ export function Models() {
                     <div style={{ width: `${Math.round(m.progress * 100)}%` }} />
                   </div>
                   <span className="small">{Math.round(m.progress * 100)}%</span>
-                  <button className="btn ghost small" onClick={() => window.akuou.models.cancel(m.id)}>
+                  <button className="btn ghost small" onClick={() => window.akouo.models.cancel(m.id)}>
                     {t('models.cancel')}
                   </button>
                 </div>
@@ -127,7 +127,7 @@ export function Models() {
                       {t('models.use')}
                     </button>
                   )}
-                  <button className="btn ghost small danger" onClick={() => window.akuou.models.remove(m.id).then(setModels)}>
+                  <button className="btn ghost small danger" onClick={() => window.akouo.models.remove(m.id).then(setModels)}>
                     {t('models.delete')}
                   </button>
                 </div>

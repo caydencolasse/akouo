@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the whisper.cpp speech engine from source and puts `whisper-cli` in ./bin,
-# where Akuou finds it automatically (and where `npm run dist` bundles it into the app).
+# where akouo finds it automatically (and where `npm run dist` bundles it into the app).
 # Needs: git, cmake and a C++ compiler (Xcode Command Line Tools on a Mac, build-essential on Linux).
 # Optional: pass a model name to download it too, e.g.  npm run setup:whisper -- base
 set -euo pipefail
@@ -25,8 +25,8 @@ echo "✓ whisper-cli is ready at $BIN/whisper-cli"
 
 if [ "${1:-}" != "" ]; then
   case "$(uname)" in
-    Darwin) DATA="$HOME/Library/Application Support/Akuou/models" ;;
-    *) DATA="${XDG_CONFIG_HOME:-$HOME/.config}/Akuou/models" ;;
+    Darwin) DATA="$HOME/Library/Application Support/akouo/models" ;;
+    *) DATA="${XDG_CONFIG_HOME:-$HOME/.config}/akouo/models" ;;
   esac
   mkdir -p "$DATA"
   curl -L --fail -o "$DATA/ggml-$1.bin" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$1.bin"

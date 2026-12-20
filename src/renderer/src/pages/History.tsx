@@ -15,8 +15,8 @@ export function History() {
   const [lang, setLang] = useState('all')
 
   useEffect(() => {
-    window.akuou.history.list().then(setItems)
-    return window.akuou.history.onAdded((e) => setItems((prev) => [e, ...prev]))
+    window.akouo.history.list().then(setItems)
+    return window.akouo.history.onAdded((e) => setItems((prev) => [e, ...prev]))
   }, [])
 
   const languages = useMemo(() => Array.from(new Set(items.map((i) => i.language).filter(Boolean))), [items])
@@ -40,16 +40,16 @@ export function History() {
   }, [filtered, settings.uiLanguage])
 
   const remove = async (id: string) => {
-    await window.akuou.history.remove([id])
+    await window.akouo.history.remove([id])
     setItems((prev) => prev.filter((p) => p.id !== id))
   }
   const recleanup = async (id: string) => {
-    const updated = await window.akuou.history.recleanup(id)
+    const updated = await window.akouo.history.recleanup(id)
     if (updated) setItems((prev) => prev.map((p) => (p.id === id ? updated : p)))
   }
   const clearAll = async () => {
     if (!confirm(t('history.clearConfirm'))) return
-    await window.akuou.history.remove('all')
+    await window.akouo.history.remove('all')
     setItems([])
   }
 
@@ -63,7 +63,7 @@ export function History() {
     } else body = rows.map((r) => `## ${new Date(r.createdAt).toLocaleString()}\n\n${r.text}\n`).join('\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([body], { type: 'text/plain' }))
-    a.download = `akuou-history.${format}`
+    a.download = `akouo-history.${format}`
     a.click()
     URL.revokeObjectURL(a.href)
   }
@@ -121,7 +121,7 @@ function HistoryItem({ entry, onDelete, onRecleanup }: { entry: HistoryEntry; on
   const [showRaw, setShowRaw] = useState(false)
   const [copied, setCopied] = useState(false)
   const copy = async () => {
-    await window.akuou.app.copy(entry.text)
+    await window.akouo.app.copy(entry.text)
     setCopied(true)
     setTimeout(() => setCopied(false), 1200)
   }

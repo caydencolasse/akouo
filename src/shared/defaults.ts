@@ -5,7 +5,7 @@ export const DEFAULT_SETTINGS: Settings = {
   launchAtLogin: false,
   showOverlay: true,
   playSounds: true,
-  theme: 'system',
+  theme: 'dark',
 
   recordingMode: 'both',
   toggleHotkey: 'CommandOrControl+Shift+Space',

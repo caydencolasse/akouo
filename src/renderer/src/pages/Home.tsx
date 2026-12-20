@@ -15,23 +15,23 @@ export function Home() {
   const [perms, setPerms] = useState<{ microphone: string; accessibility: boolean } | null>(null)
   const [status, setStatus] = useState<StatusEvent>({ state: 'idle' })
   const [last, setLast] = useState<HistoryEntry | null>(null)
-  const platform = window.akuou.app.platform
+  const platform = window.akouo.app.platform
 
   const refresh = () => {
-    window.akuou.history.stats().then(setStats)
-    window.akuou.history.list().then((h) => {
+    window.akouo.history.stats().then(setStats)
+    window.akouo.history.list().then((h) => {
       setRecent(h.slice(0, 5))
       setLast((prev) => prev ?? h[0] ?? null)
     })
-    window.akuou.engine.status().then(setEngine)
-    window.akuou.app.permissions().then(setPerms)
+    window.akouo.engine.status().then(setEngine)
+    window.akouo.app.permissions().then(setPerms)
   }
 
   useEffect(() => {
     refresh()
     const offs = [
-      window.akuou.dictation.onStatus(setStatus),
-      window.akuou.history.onAdded((e) => {
+      window.akouo.dictation.onStatus(setStatus),
+      window.akouo.history.onAdded((e) => {
         setLast(e)
         refresh()
       })
@@ -43,11 +43,11 @@ export function Home() {
   const steps = [
     usingLocal && { done: !!engine?.whisperBinary, label: t('home.setup.whisper'), fix: () => go('models') },
     usingLocal && { done: !!engine?.modelPresent, label: t('home.setup.model'), fix: () => go('models') },
-    { done: perms?.microphone === 'granted', label: t('home.setup.mic'), fix: () => window.akuou.app.openPrivacySettings('microphone') },
+    { done: perms?.microphone === 'granted', label: t('home.setup.mic'), fix: () => window.akouo.app.openPrivacySettings('microphone') },
     platform === 'darwin' && {
       done: !!perms?.accessibility,
       label: t('home.setup.access'),
-      fix: () => window.akuou.app.requestAccessibility().then(refresh)
+      fix: () => window.akouo.app.requestAccessibility().then(refresh)
     }
   ].filter(Boolean) as { done: boolean; label: string; fix: () => void }[]
   const pending = steps.filter((s) => !s.done)
@@ -84,7 +84,7 @@ export function Home() {
       <div className="hero card">
         <button
           className={`mic-button ${recording ? 'recording' : ''} ${busy ? 'busy' : ''}`}
-          onClick={() => window.akuou.dictation.toggle()}
+          onClick={() => window.akouo.dictation.toggle()}
           disabled={busy}
           aria-label={recording ? t('home.stop') : t('home.try')}
         >

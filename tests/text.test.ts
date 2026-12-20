@@ -49,9 +49,9 @@ describe('word counting', () => {
 
 describe('AI prompt', () => {
   it('asks to keep the language by default and lists vocabulary', () => {
-    const p = buildCleanupPrompt({ vocabulary: ['Akuou', 'aTitan'], outputLanguage: 'same' })
+    const p = buildCleanupPrompt({ vocabulary: ['akouo', 'aTitan'], outputLanguage: 'same' })
     expect(p).toContain('same language')
-    expect(p).toContain('Akuou, aTitan')
+    expect(p).toContain('akouo, aTitan')
   })
   it('asks to translate when an output language is chosen', () => {
     expect(buildCleanupPrompt({ vocabulary: [], outputLanguage: 'ja' })).toContain('Japanese')
