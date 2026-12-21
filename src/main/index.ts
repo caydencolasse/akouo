@@ -8,6 +8,8 @@ import { appleStatus } from './apple'
 import { sttProvider, type AiProviderId } from '@shared/providers'
 import { Dictation } from './dictation'
 import { startLog } from './log'
+import { exportSummary, makeSummary, summaryState } from './summary'
+import type { ExportFormat } from '@shared/summary'
 import { applyHotkeys, hotkeyStatus, onHotkeyStatus, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
 import { cancelDownload, deleteModel, downloadModel, listModels, migrateModelFiles } from './models'
 import {
@@ -182,6 +184,9 @@ function registerIpc() {
     return updateHistory(id, { text, note, cleanup: getSettings().cleanupMode })
   })
   ipcMain.handle('stats:get', () => getStats())
+  ipcMain.handle('summary:state', (_e, day?: string) => summaryState(day))
+  ipcMain.handle('summary:make', (_e, day?: string) => makeSummary(day))
+  ipcMain.handle('summary:export', (_e, day: string, format: ExportFormat) => exportSummary(mainWindow, day, format))
 
   ipcMain.handle('models:list', () => listModels())
   ipcMain.handle('models:download', async (_e, id: string) => {

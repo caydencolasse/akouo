@@ -5,6 +5,7 @@ import { useT } from '../i18n'
 import { keyLabel, shortcutLabel, timeAgo, useApp } from '../state'
 import { Card, Notice, PageHeader } from '../components/ui'
 import { Icon } from '../components/Icon'
+import { DailySummaryCard } from '../components/DailySummaryCard'
 
 export function Home() {
   const t = useT()
@@ -15,6 +16,7 @@ export function Home() {
   const [perms, setPerms] = useState<{ microphone: string; accessibility: boolean } | null>(null)
   const [status, setStatus] = useState<StatusEvent>({ state: 'idle' })
   const [last, setLast] = useState<HistoryEntry | null>(null)
+  const [added, setAdded] = useState(0)
   const platform = window.akouo.app.platform
 
   const refresh = () => {
@@ -34,6 +36,7 @@ export function Home() {
       window.akouo.dictation.onStatus(setStatus),
       window.akouo.history.onAdded((e) => {
         setLast(e)
+        setAdded((n) => n + 1)
         refresh()
       })
     ]
@@ -116,6 +119,8 @@ export function Home() {
           <Stat label={t('home.stats.saved')} value={stats.minutesSaved.toLocaleString()} />
         </div>
       )}
+
+      <DailySummaryCard refreshKey={added} />
 
       <Card>
         <div className="card-head">

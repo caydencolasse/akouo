@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AiProviderId } from '@shared/providers'
+import type { DailySummary, ExportFormat } from '@shared/summary'
 import type {
   AppleModelStatus,
   DictationState,
@@ -36,6 +37,12 @@ const api = {
     recleanup: (id: string): Promise<HistoryEntry> => ipcRenderer.invoke('history:recleanup', id),
     stats: (): Promise<Stats> => ipcRenderer.invoke('stats:get'),
     onAdded: (cb: (e: HistoryEntry) => void) => on('history:added', cb)
+  },
+  summary: {
+    state: (day?: string): Promise<{ day: string; entryCount: number; summary: DailySummary | null; stale: boolean }> =>
+      ipcRenderer.invoke('summary:state', day),
+    make: (day?: string): Promise<DailySummary> => ipcRenderer.invoke('summary:make', day),
+    export: (day: string, format: ExportFormat): Promise<string | null> => ipcRenderer.invoke('summary:export', day, format)
   },
   models: {
     list: (): Promise<ModelState[]> => ipcRenderer.invoke('models:list'),
