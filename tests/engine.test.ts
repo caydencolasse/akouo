@@ -22,3 +22,12 @@ describe('speech engine runner', () => {
     expect(findEngineBinary('/nope/akouo-engine', [resolve(__dirname, 'fixtures')])).toBeNull()
   })
 })
+
+import { engineFailure } from '../src/main/transcribe/engine'
+describe('engine crash messages', () => {
+  it('explains a processor that lacks an instruction', () => {
+    expect(engineFailure(3221225501, '')).toMatch(/processor/)
+    expect(engineFailure(3221225781, '')).toMatch(/missing/)
+    expect(engineFailure(1, 'line one\nbad model')).toBe('The speech engine stopped (code 1): line one bad model')
+  })
+})

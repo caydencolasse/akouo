@@ -58,8 +58,8 @@ function Overlay() {
       api.recorder.onStopVideo(async () => {
         if (sounds.current) chime('stop')
         setWatching(false)
-        const { video, mime, durationMs, cropped } = await camera.current.stop()
-        await api.recorder.submitVideo(video, mime, durationMs, cropped)
+        const { video, mime, durationMs, cropped, frames } = await camera.current.stop()
+        await api.recorder.submitVideo(video, mime, durationMs, cropped, frames)
       }),
       api.recorder.onCancel(async () => {
         cancelAnimationFrame(raf.current)

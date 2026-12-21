@@ -5,7 +5,9 @@ import { shortcutLabel } from '../state'
 
 const mac = () => window.akouo.app.platform === 'darwin'
 
-// Records keys through akouo's keyboard watcher (sees exactly what you press, whatever has focus).
+// Records keys from two places at once and keeps whichever reports first:
+// - akouo's keyboard watcher (sees every key, fn included, whatever has focus), and
+// - this window (works even when the system hasn't let the watcher see keys yet).
 // Only one box records at a time: starting another one stops this one.
 type CaptureEv = { id: number; held?: string[]; done?: string; refused?: 'needModifier'; cancelled?: true }
 function useSystemCapture(kind: 'shortcut' | 'holdKey', handlers: { onHeld?: (m: string[]) => void; onDone: (v: string) => void; onRefused?: () => void; onEnd: () => void }) {
@@ -29,14 +31,16 @@ function useSystemCapture(kind: 'shortcut' | 'holdKey', handlers: { onHeld?: (m:
     }
   }, [])
   return {
-    // true when the keyboard watcher is recording; false means the window has to record instead
+    // true when the keyboard watcher is recording too
     start: async () => {
       id.current = await window.akouo.dictation.captureKeys(kind)
       return id.current !== null
     },
+    // stop the watcher's recording quietly (the window got the key first)
     stop: () => {
-      if (id.current !== null) void window.akouo.dictation.stopCapture(id.current)
+      const was = id.current
       id.current = null
+      if (was !== null) void window.akouo.dictation.stopCapture(was)
     }
   }
 }
@@ -83,14 +87,14 @@ export function HoldKeyPicker({ value, onChange }: { value: string; onChange: (k
   useClickAway(listening, box, () => void setListening(false))
 
   useEffect(() => {
-    if (!listening || !viaWindow) return
+    if (!listening) return
     const down = (e: KeyboardEvent) => {
       e.preventDefault()
       e.stopPropagation()
-      if (e.key === 'Escape') return setListening(false)
+      if (e.key === 'Escape') return void setListening(false)
       const name = hookKeyName(e.code)
       if (!name) return
-      setListening(false)
+      void setListening(false)
       onChange(`key:${name}`)
     }
     window.addEventListener('keydown', down, true)
@@ -194,13 +198,13 @@ export function ShortcutInput({ value, onChange }: { value: string; onChange: (a
   const box = useRef<HTMLDivElement>(null)
   useClickAway(listening, box, () => void setListening(false))
 
-  // Fallback when the keyboard watcher isn't available: record in the window.
+  // The window records too (see useSystemCapture).
   useEffect(() => {
-    if (!listening || !viaWindow) return
+    if (!listening) return
     const down = async (e: KeyboardEvent) => {
       e.preventDefault()
       e.stopPropagation()
-      if (e.key === 'Escape' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) return setListening(false)
+      if (e.key === 'Escape' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) return void setListening(false)
       const { accel, mods } = accelFrom(e, isMac)
       if (!accel) return setHeld(shortcutLabel(mods.join('+'), platform))
       const key = accel.split('+').pop()!

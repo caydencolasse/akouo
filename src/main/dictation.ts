@@ -12,6 +12,8 @@ import { lipRead } from './lipread'
 import { saveSample } from './learn'
 import { basicCleanup } from '@shared/text'
 import { isSilentCommand } from '@shared/keys'
+import { canDictate, canSilent, recordUsage } from './billing'
+import { countWords } from '@shared/plans'
 
 export interface DictationHooks {
   broadcast: (event: StatusEvent) => void
@@ -71,6 +73,8 @@ export class Dictation {
     if (this.state === 'recording' || this.state === 'transcribing' || this.state === 'cleaning') return
     const s = getSettings()
     if (!s.silent.enabled) return
+    const allowed = canSilent()
+    if (!allowed.ok) return this.refuse(allowed.message)
     this.silent = true
     this.hooks.showOverlay()
     if (!(await this.hooks.prepareCamera())) {
@@ -89,6 +93,8 @@ export class Dictation {
 
   start(): void {
     if (this.state === 'recording' || this.state === 'transcribing' || this.state === 'cleaning') return
+    const allowed = canDictate()
+    if (!allowed.ok) return this.refuse(allowed.message)
     this.silent = false
     const s = getSettings()
     this.startedAt = Date.now()
@@ -98,6 +104,14 @@ export class Dictation {
     this.set('recording')
     // Never record forever if a key-up is missed.
     this.safetyTimer = setTimeout(() => this.state === 'recording' && this.stop(), 10 * 60_000)
+  }
+
+  // A plan limit was reached: say so on the overlay instead of recording.
+  private refuse(message: string): void {
+    this.silent = false
+    this.hooks.showOverlay()
+    this.set('error', { message })
+    this.hooks.hideOverlay(5000)
   }
 
   stop(): void {
@@ -177,6 +191,7 @@ export class Dictation {
         })
       }
       addHistory(entry)
+      recordUsage('words', countWords(text))
       this.hooks.onEntry(entry)
       this.set('done', { text })
       this.hooks.hideOverlay(1200)
@@ -197,7 +212,7 @@ export class Dictation {
   }
 
   // The overlay sends the finished camera clip here.
-  async handleVideo(video: Uint8Array, mime: string, durationMs: number, cropped = false): Promise<HistoryEntry | null> {
+  async handleVideo(video: Uint8Array, mime: string, durationMs: number, cropped = false, frames: string[] = []): Promise<HistoryEntry | null> {
     const settings = getSettings()
     if (durationMs < 600 || video.byteLength < 2000) {
       this.silent = false
@@ -232,20 +247,21 @@ export class Dictation {
         .slice(0, 4)
         .reverse()
         .map((e) => e.text.slice(0, 300))
-      const raw = await lipRead(settings, path, mime, { cropped, recent })
+      const raw = await lipRead(settings, path, mime, { cropped, recent, frames, durationMs })
       if (!raw) {
         this.silent = false
         this.set('idle', { message: 'Couldn’t read any words' })
         this.hooks.hideOverlay(1500)
         return null
       }
-      // Astra already writes finished text; only your dictionary replacements are applied.
+      // The model already writes finished text; only your dictionary replacements are applied.
       const text = basicCleanup(raw, settings.spokenLanguage, settings.replacements)
       const entry: HistoryEntry = { ...base, rawText: raw, text, processingMs: Date.now() - t0 }
       if (settings.autoPaste && text && !this.hooks.isAppFocused()) {
         entry.pasted = await pasteText(text, { restoreClipboard: settings.restoreClipboard, pressEnter: settings.pressEnterAfterPaste })
       }
       addHistory(entry)
+      recordUsage('silent', 1)
       try {
         saveSample(entry, path, ext, cropped)
       } catch (e) {

@@ -33,6 +33,8 @@ export const DEFAULT_SETTINGS: Settings = {
 
   webhook: { enabled: false, url: '' },
 
+  mcp: { enabled: false, port: 47821 },
+
   vocabulary: [],
   replacements: [],
 
@@ -82,6 +84,7 @@ export function withDefaults(stored: Partial<Settings> | undefined): Settings {
     ai: { ...ai, models: { ...ai.models }, baseUrls: { ...ai.baseUrls } },
     savedKeys: {},
     webhook: { ...DEFAULT_SETTINGS.webhook, ...(s.webhook ?? {}) },
+    mcp: { ...DEFAULT_SETTINGS.mcp, ...(s.mcp ?? {}) },
     silent: {
       ...DEFAULT_SETTINGS.silent,
       ...(s.silent ?? {}),

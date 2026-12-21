@@ -109,9 +109,11 @@ export class VideoRecorder {
   private detectTimer: ReturnType<typeof setInterval> | null = null
   mime = ''
   cropped = false
+  private frames: string[] = [] // JPEG stills, 5 per second, for models that read frames
 
   async start(cameraId: string): Promise<MediaStream> {
     this.parts = []
+    this.frames = []
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: { deviceId: cameraId ? { exact: cameraId } : undefined, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, facingMode: 'user' }
@@ -162,8 +164,14 @@ export class VideoRecorder {
         ctx.drawImage(video, (vw - w) / 2, vh * 0.55 - h / 2, w, h, 0, 0, canvas.width, canvas.height)
       } else ctx.drawImage(video, 0, 0, vw, vh, 0, 0, canvas.width, canvas.height)
     }
-    draw()
-    this.timer = setInterval(draw, 1000 / 25)
+    let tick = 0
+    const drawAndKeep = () => {
+      draw()
+      // Every 5th picture (5 per second) is kept as a still, up to 2 minutes' worth.
+      if (tick++ % 5 === 0 && this.frames.length < 600) this.frames.push(canvas.toDataURL('image/jpeg', 0.7).split(',')[1])
+    }
+    drawAndKeep()
+    this.timer = setInterval(drawAndKeep, 1000 / 25)
 
     const out = canvas.captureStream(25)
     const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
@@ -176,7 +184,7 @@ export class VideoRecorder {
     return this.stream
   }
 
-  async stop(): Promise<{ video: Uint8Array; mime: string; durationMs: number; cropped: boolean }> {
+  async stop(): Promise<{ video: Uint8Array; mime: string; durationMs: number; cropped: boolean; frames: string[] }> {
     const durationMs = performance.now() - this.startedAt
     const rec = this.rec
     if (rec && rec.state !== 'inactive') {
@@ -188,13 +196,16 @@ export class VideoRecorder {
     this.teardown()
     const blob = new Blob(this.parts, { type: this.mime })
     this.parts = []
-    return { video: new Uint8Array(await blob.arrayBuffer()), mime: this.mime.split(';')[0], durationMs, cropped: this.cropped }
+    const frames = this.frames
+    this.frames = []
+    return { video: new Uint8Array(await blob.arrayBuffer()), mime: this.mime.split(';')[0], durationMs, cropped: this.cropped, frames }
   }
 
   cancel(): void {
     if (this.rec && this.rec.state !== 'inactive') this.rec.stop()
     this.teardown()
     this.parts = []
+    this.frames = []
   }
 
   private teardown() {

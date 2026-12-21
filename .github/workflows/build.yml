@@ -14,6 +14,10 @@ on:
 permissions:
   contents: write
 
+# The downloadable app has plan limits; copies built from source don't.
+env:
+  MAIN_VITE_AKOUO_OFFICIAL: '1'
+
 jobs:
   mac:
     runs-on: macos-latest

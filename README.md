@@ -21,7 +21,17 @@ akouo is aTitan's private voice dictation app. By default nothing leaves your co
 
 The installers aren't signed by Apple or Microsoft yet. On a Mac, the first time you open akouo, allow it in System Settings → Privacy & Security; on Windows, choose More info → Run anyway.
 
-Website: the landing page lives in [`site/`](site) and is deployed on Vercel.
+## Plans
+
+The downloadable app has a Free plan (2,000 words and 10 silent dictations a week), **Pro** ($4.99 a month billed yearly, or $7.49 monthly) and **Ultra** ($9.99 a month billed yearly, or $12.49 monthly). Upgrade in Settings → Plans and Billing.
+
+**Building akouo yourself from this repo is free, with everything unlocked.** Limits apply only to the official downloads, which are built with `MAIN_VITE_AKOUO_OFFICIAL=1`.
+
+## MCP
+
+akouo can run an MCP server on your computer, so AI tools such as Claude, Claude Code and Cursor can read your daily summaries and search what you dictated. Turn it on in Settings → MCP and copy the setup for your app. It listens on `127.0.0.1` only and needs the access key shown there.
+
+Website: the landing page and akouo's small server (sign-in codes, billing) live in [`site/`](site) and are deployed on Vercel.
 
 ## Quick start (from source)
 

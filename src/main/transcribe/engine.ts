@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { cpus } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import type { TranscribeOptions, TranscribeResult } from './index'
 
 const EXE = process.platform === 'win32' ? '.exe' : ''
@@ -60,7 +60,9 @@ export async function transcribeLocal(
   if (opts.prompt) args.push('--prompt', opts.prompt)
 
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(bin, args, { windowsHide: true })
+    // The engine's CPU parts sit next to it; Linux needs to be told where to find them.
+    const env = process.platform === 'linux' ? { ...process.env, LD_LIBRARY_PATH: [dirname(bin), process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
+    const child = spawn(bin, args, { windowsHide: true, cwd: dirname(bin), env })
     let stderr = ''
     child.stderr.on('data', (d) => (stderr += d.toString()))
     const timer = setTimeout(() => child.kill(), opts.timeoutMs ?? 5 * 60_000)
@@ -71,7 +73,7 @@ export async function transcribeLocal(
     child.on('close', (code) => {
       clearTimeout(timer)
       if (code === 0) resolve()
-      else reject(new Error(`The speech engine stopped with code ${code}: ${stderr.split('\n').slice(-5).join(' ').trim()}`))
+      else reject(new Error(engineFailure(code, stderr)))
     })
   })
 
@@ -80,4 +82,16 @@ export async function transcribeLocal(
   rmSync(jsonPath, { force: true })
   const text = (data.transcription ?? []).map((s) => s.text).join('').trim()
   return { text, language: data.result?.language ?? opts.language }
+}
+
+/** Plain-language message for an engine that stopped with an error. */
+export function engineFailure(code: number | null, stderr: string): string {
+  const tail = stderr.split('\n').filter(Boolean).slice(-3).join(' ').trim()
+  // Windows "illegal instruction" (0xC000001D) or Unix SIGILL: this computer's processor lacks an instruction the engine used.
+  if (code === 3221225501 || code === -1073741795 || code === 132) {
+    return 'The speech engine doesn’t support this computer’s processor. Update akouo to the latest version.'
+  }
+  // Windows "DLL not found" (0xC0000135).
+  if (code === 3221225781 || code === -1073741515) return 'Part of the speech engine is missing. Reinstall akouo.'
+  return `The speech engine stopped (code ${code})${tail ? `: ${tail}` : '.'}`
 }

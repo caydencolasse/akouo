@@ -26,6 +26,8 @@ import {
 } from './store'
 import { modelPath, engineBinary } from './transcribe'
 import { engineVersion } from './transcribe/engine'
+import { OFFICIAL, accountState, checkout, onAccountChange, openPortal, refreshPlan, signInStart, signInVerify, signOut, startPlanChecks } from './billing'
+import { mcpStatus, resetMcpToken, restartMcp, startMcp, stopMcp } from './mcp'
 
 // Lets the floating pill find your face, so silent dictation records a close-up of your mouth.
 app.commandLine.appendSwitch('enable-experimental-web-platform-features')
@@ -182,6 +184,10 @@ function registerIpc() {
     const next = updateSettings(patch)
     const hotkeys = registerHotkeys(next)
     if ('launchAtLogin' in patch) app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
+    if ('mcp' in patch) {
+      if (next.mcp.enabled) restartMcp()
+      else stopMcp()
+    }
     broadcast('settings:changed', next)
     return { settings: next, hotkeys }
   })
@@ -258,10 +264,25 @@ function registerIpc() {
   })
   ipcMain.handle('dictation:toggle', () => dictation.toggle())
   ipcMain.handle('dictation:toggleSilent', () => dictation.toggleSilent())
-  ipcMain.handle('recorder:video', (_e, video: Uint8Array, mime: string, durationMs: number, cropped: boolean) =>
-    dictation.handleVideo(Buffer.from(video), mime, durationMs, cropped)
+  ipcMain.handle('recorder:video', (_e, video: Uint8Array, mime: string, durationMs: number, cropped: boolean, frames: string[] = []) =>
+    dictation.handleVideo(Buffer.from(video), mime, durationMs, cropped, Array.isArray(frames) ? frames.filter((f) => typeof f === 'string') : [])
   )
   ipcMain.handle('app:silentShortcutOk', () => silentShortcutOk())
+  ipcMain.handle('app:buildInfo', () => ({ version: app.getVersion(), official: OFFICIAL }))
+  // Account and plan
+  ipcMain.handle('account:state', () => accountState())
+  ipcMain.handle('account:signInStart', (_e, email: string) => signInStart(String(email)))
+  ipcMain.handle('account:signInVerify', (_e, code: string) => signInVerify(String(code)))
+  ipcMain.handle('account:signOut', () => signOut())
+  ipcMain.handle('account:refresh', () => refreshPlan())
+  ipcMain.handle('account:checkout', (_e, plan: 'pro' | 'ultra', interval: 'month' | 'year', code: string) => checkout(plan, interval, String(code ?? '')))
+  ipcMain.handle('account:portal', () => openPortal())
+  // MCP
+  ipcMain.handle('mcp:status', () => mcpStatus())
+  ipcMain.handle('mcp:resetToken', () => {
+    resetMcpToken()
+    return mcpStatus()
+  })
   ipcMain.handle('dictation:cancel', () => dictation.cancel())
   ipcMain.handle('dictation:state', () => dictation.current)
 
@@ -359,13 +380,19 @@ app.whenReady().then(async () => {
   onHotkeyStatus((s) => broadcast('hotkeys:changed', s))
   const settings = getSettings()
   registerHotkeys(settings)
+  onAccountChange((a) => broadcast('account:changed', a))
+  startPlanChecks()
+  startMcp()
 })
 
 app.on('activate', showMain)
 app.on('before-quit', () => {
   quitting = true
 })
-app.on('will-quit', shutdownHotkeys)
+app.on('will-quit', () => {
+  shutdownHotkeys()
+  stopMcp()
+})
 app.on('window-all-closed', () => {
   /* stay in the tray */
 })

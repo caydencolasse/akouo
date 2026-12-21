@@ -1,8 +1,9 @@
 // Shared types used by the main process, the preload bridge and the UI.
 import type { AiProviderId, SttProviderId } from './providers'
+import type { Interval, PlanId } from './plans'
 
 // API keys are stored per service; speech and AI share a key when they use the same company.
-export type KeyName = AiProviderId | 'stt-custom'
+export type KeyName = AiProviderId | 'stt-custom' | 'akouo-account' | 'mcp-token'
 
 export type TranscriptionEngine = 'local' | 'cloud' | 'silent'
 export type CleanupMode = 'off' | 'basic' | 'ai'
@@ -35,7 +36,7 @@ export interface Settings {
   engineThreads: number // 0 = auto
   transcription: { provider: SttProviderId; model: string; baseUrl: string }
 
-  // Silent dictation: reads your lips from the camera with GPT-6.3 Astra (OpenAI).
+  // Silent dictation: reads your lips from the camera (ChatGPT's GPT-6.3 Astra or Claude; see shared/models.ts).
   silent: {
     enabled: boolean
     hotkey: string // start/stop shortcut for silent dictation
@@ -60,6 +61,8 @@ export interface Settings {
 
   // Connections
   webhook: { enabled: boolean; url: string }
+  // akouo's MCP server for AI tools, on this computer only
+  mcp: { enabled: boolean; port: number }
 
   // Dictionary
   vocabulary: string[] // words to spell correctly
@@ -148,4 +151,29 @@ export interface TestResult {
 export interface AppleModelStatus {
   available: boolean
   reason: string // why not, in plain words
+}
+
+export interface AccountState {
+  official: boolean // limits apply (official app); false = built from source, all unlocked
+  email: string | null
+  plan: PlanId
+  status: string | null // Stripe's: active, trialing, past_due…
+  interval: Interval | null
+  renewsAt: number | null // ms
+  trialEndsAt: number | null
+  cancelsAt: number | null
+  discount: string | null // e.g. "50% off until Jul 2027"
+  checkedAt: number | null
+  usage: { week: string; words: number; silent: number }
+  limits: { wordsPerWeek: number | null; silentPerWeek: number | null; mcp: boolean }
+}
+
+export interface McpStatus {
+  enabled: boolean
+  running: boolean
+  allowed: boolean // the plan includes MCP
+  port: number
+  url: string
+  token: string
+  error: string
 }

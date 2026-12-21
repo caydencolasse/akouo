@@ -11,7 +11,9 @@ import type {
   Settings,
   Stats,
   StatusEvent,
-  TestResult
+  TestResult,
+  AccountState,
+  McpStatus
 } from '@shared/types'
 
 function on<T>(channel: string, cb: (payload: T) => void): () => void {
@@ -22,6 +24,20 @@ function on<T>(channel: string, cb: (payload: T) => void): () => void {
 
 // The only bridge between the UI and the rest of the app.
 const api = {
+  account: {
+    state: (): Promise<AccountState> => ipcRenderer.invoke('account:state'),
+    signInStart: (email: string): Promise<void> => ipcRenderer.invoke('account:signInStart', email),
+    signInVerify: (code: string): Promise<AccountState> => ipcRenderer.invoke('account:signInVerify', code),
+    signOut: (): Promise<AccountState> => ipcRenderer.invoke('account:signOut'),
+    refresh: (): Promise<AccountState> => ipcRenderer.invoke('account:refresh'),
+    checkout: (plan: 'pro' | 'ultra', interval: 'month' | 'year', code: string): Promise<void> => ipcRenderer.invoke('account:checkout', plan, interval, code),
+    portal: (): Promise<void> => ipcRenderer.invoke('account:portal'),
+    onChange: (cb: (a: AccountState) => void) => on('account:changed', cb)
+  },
+  mcp: {
+    status: (): Promise<McpStatus> => ipcRenderer.invoke('mcp:status'),
+    resetToken: (): Promise<McpStatus> => ipcRenderer.invoke('mcp:resetToken')
+  },
   settings: {
     get: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),
     update: (patch: Partial<Settings>): Promise<{ settings: Settings; hotkeys: { toggleOk: boolean; pushOk: boolean } }> =>
@@ -77,8 +93,8 @@ const api = {
     onCancel: (cb: () => void) => on('recorder:cancel', cb),
     onStartVideo: (cb: (o: { cameraId: string; playSounds: boolean }) => void) => on('recorder:startVideo', cb),
     onStopVideo: (cb: () => void) => on('recorder:stopVideo', cb),
-    submitVideo: (video: Uint8Array, mime: string, durationMs: number, cropped: boolean): Promise<HistoryEntry | null> =>
-      ipcRenderer.invoke('recorder:video', video, mime, durationMs, cropped),
+    submitVideo: (video: Uint8Array, mime: string, durationMs: number, cropped: boolean, frames: string[] = []): Promise<HistoryEntry | null> =>
+      ipcRenderer.invoke('recorder:video', video, mime, durationMs, cropped, frames),
     submit: (wav: Uint8Array, durationMs: number, level: number): Promise<HistoryEntry | null> =>
       ipcRenderer.invoke('recorder:audio', wav, durationMs, level),
     fail: (message: string): Promise<void> => ipcRenderer.invoke('recorder:error', message)
@@ -99,6 +115,7 @@ const api = {
     permissions: (): Promise<{ microphone: string; camera: string; accessibility: boolean }> => ipcRenderer.invoke('app:permissions'),
     requestAccessibility: (): Promise<boolean> => ipcRenderer.invoke('app:requestAccessibility'),
     silentShortcutOk: (): Promise<boolean> => ipcRenderer.invoke('app:silentShortcutOk'),
+    buildInfo: (): Promise<{ version: string; official: boolean }> => ipcRenderer.invoke('app:buildInfo'),
     learnStats: (): Promise<{ clips: number; corrected: number }> => ipcRenderer.invoke('learn:stats'),
     openLearnFolder: (): Promise<void> => ipcRenderer.invoke('learn:open'),
     platform: process.platform

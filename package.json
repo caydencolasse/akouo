@@ -1,7 +1,7 @@
 {
   "name": "akouo",
   "productName": "akouo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Private, local, multilingual voice dictation for your desktop. Hold a key, speak, and your words appear wherever you type.",
   "main": "out/main/index.js",
   "author": "Cayden Colasse",

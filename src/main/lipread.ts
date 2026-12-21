@@ -5,14 +5,17 @@ import { NOTHING_SAID } from '@shared/text'
 import { languageName } from '@shared/languages'
 import { getSecret } from './store'
 import { AiError, explainHttpError } from './ai'
+import { sampleEvenly, silentModel } from '@shared/silentModels'
 
-// Silent dictation: the camera clip goes to OpenAI's GPT-6.3 Astra, which reads the video with its
-// video_read tool, and comes back as text. Uses the person's own ChatGPT (OpenAI) key.
+// Silent dictation: the camera clip goes either to OpenAI's GPT-6.3 Astra, which reads the video with
+// its video_read tool, or to Claude, which reads still frames of the mouth. Uses the person's own key.
 const API = 'https://api.openai.com/v1'
 
 export interface LipReadContext {
   cropped?: boolean // the clip is a close-up of the mouth
   recent?: string[] // things the person dictated shortly before, oldest first
+  frames?: string[] // JPEG stills (base64), 5 per second, for models that read frames
+  durationMs?: number
 }
 
 export function lipReadPrompt(spokenLanguage: string, vocabulary: string[], ctx: LipReadContext = {}): string {
@@ -47,6 +50,56 @@ const SPEED = {
 } as const
 
 export async function lipRead(settings: Settings, videoPath: string, mime: string, ctx: LipReadContext = {}): Promise<string> {
+  const model = silentModel(settings.silent.model)
+  if (model.provider === 'anthropic') return lipReadClaude(settings, model.id, ctx)
+  return lipReadAstra(settings, videoPath, mime, ctx)
+}
+
+// Claude reads still frames: up to 60, spread evenly over the clip.
+const CLAUDE_FRAMES = 60
+async function lipReadClaude(settings: Settings, model: string, ctx: LipReadContext): Promise<string> {
+  const key = getSecret('anthropic')
+  if (!key) throw new AiError('Silent dictation with Claude needs your Claude (Anthropic) API key. Add it in Connections first.')
+  const all = ctx.frames ?? []
+  if (all.length < 3) throw new AiError('The camera didn’t record enough pictures to read. Try again a little longer.')
+  const frames = sampleEvenly(all, CLAUDE_FRAMES)
+  const seconds = (ctx.durationMs ?? all.length * 200) / 1000
+  const rate = (frames.length / Math.max(seconds, 0.1)).toFixed(1)
+  const intro = `These ${frames.length} pictures are frames from that silent video, in order, about ${rate} per second over ${seconds.toFixed(1)} seconds.`
+  const body = {
+    model,
+    max_tokens: 1024,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: intro },
+          ...frames.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
+          { type: 'text', text: lipReadPrompt(settings.spokenLanguage, settings.vocabulary, ctx).replace('Read the frames at a rate high enough to follow each mouth shape. ', 'Follow the mouth shape from frame to frame. ') }
+        ]
+      }
+    ]
+  }
+  const t0 = Date.now()
+  let res: Response
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(180_000)
+    })
+  } catch (e) {
+    throw new AiError(`Claude didn't answer in time (${(e as Error).message}). Try a shorter clip.`)
+  }
+  if (!res.ok) throw new AiError(explainHttpError('Claude', res.status, await res.text()), res.status)
+  const data = (await res.json()) as { content?: { type: string; text?: string }[] }
+  console.log(`[silent] Claude (${model}) read ${frames.length} frames in ${((Date.now() - t0) / 1000).toFixed(1)}s`)
+  const text = (data.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('').trim()
+  return text.includes(NOTHING_SAID) ? '' : text
+}
+
+async function lipReadAstra(settings: Settings, videoPath: string, mime: string, ctx: LipReadContext): Promise<string> {
   const key = getSecret('openai')
   if (!key) throw new AiError('Silent dictation uses GPT-6.3 Astra. Add your ChatGPT (OpenAI) API key in Connections first.')
   const auth = { authorization: `Bearer ${key}` }
@@ -70,7 +123,7 @@ export async function lipRead(settings: Settings, videoPath: string, mime: strin
     // 2. Ask Astra to read the lips.
     const speed = SPEED[settings.silent.speed] ?? SPEED.balanced
     const body: Record<string, unknown> = {
-      model: settings.silent.model || 'gpt-6.3-astra',
+      model: 'gpt-6.3-astra',
       reasoning: { effort: speed.effort },
       ...(speed.tier ? { service_tier: speed.tier } : {}),
       store: false,
