@@ -159,8 +159,13 @@ export function SettingsPage() {
 // Click, then press the key combination you want.
 function ShortcutInput({ value, onChange }: { value: string; onChange: (accel: string) => void }) {
   const t = useT()
-  const [listening, setListening] = useState(false)
+  const [listening, setListeningState] = useState(false)
   const platform = window.akouo.app.platform
+  // While choosing a new shortcut, the current one is switched off so it can't swallow the keys.
+  const setListening = (on: boolean) => {
+    setListeningState(on)
+    void window.akouo.dictation.pauseHotkeys(on)
+  }
 
   const onKeyDown = (e: KeyboardEvent) => {
     e.preventDefault()

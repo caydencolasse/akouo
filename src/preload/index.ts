@@ -51,6 +51,7 @@ const api = {
   },
   dictation: {
     toggle: (): Promise<void> => ipcRenderer.invoke('dictation:toggle'),
+    pauseHotkeys: (paused: boolean): Promise<void> => ipcRenderer.invoke('hotkeys:pause', paused),
     cancel: (): Promise<void> => ipcRenderer.invoke('dictation:cancel'),
     state: (): Promise<DictationState> => ipcRenderer.invoke('dictation:state'),
     onStatus: (cb: (e: StatusEvent) => void) => on('status', cb)

@@ -8,7 +8,7 @@ cd "$ROOT"
 if [ "$(uname)" != "Darwin" ]; then echo "This installer is for Mac. On Windows or Linux run: npm run dist"; exit 1; fi
 
 echo "› Installing building blocks…"
-npm install --no-audit --no-fund
+npm install --include=dev --no-audit --no-fund
 node node_modules/electron/install.js >/dev/null 2>&1 || true
 
 mkdir -p bin

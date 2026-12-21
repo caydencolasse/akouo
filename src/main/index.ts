@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu, Tray, app, clipboard, dialog, ipcMain, nativeImage, screen, session, shell, systemPreferences } from 'electron'
+import { BrowserWindow, Menu, Tray, app, clipboard, dialog, globalShortcut, ipcMain, nativeImage, screen, session, shell, systemPreferences } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { HistoryEntry, KeyName, Settings, StatusEvent } from '@shared/types'
@@ -7,6 +7,7 @@ import { explainHttpError, joinUrl, testProvider } from './ai'
 import { appleStatus } from './apple'
 import { sttProvider, type AiProviderId } from '@shared/providers'
 import { Dictation } from './dictation'
+import { startLog } from './log'
 import { applyHotkeys, hotkeyStatus, onHotkeyStatus, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
 import { cancelDownload, deleteModel, downloadModel, listModels, migrateModelFiles } from './models'
 import {
@@ -213,6 +214,10 @@ function registerIpc() {
     }
   })
 
+  ipcMain.handle('hotkeys:pause', (_e, paused: boolean) => {
+    if (paused) globalShortcut.unregisterAll()
+    else registerHotkeys(getSettings())
+  })
   ipcMain.handle('dictation:toggle', () => dictation.toggle())
   ipcMain.handle('dictation:cancel', () => dictation.cancel())
   ipcMain.handle('dictation:state', () => dictation.current)
@@ -285,6 +290,7 @@ if (!gotLock) app.quit()
 app.on('second-instance', showMain)
 
 app.whenReady().then(async () => {
+  startLog()
   if (process.platform === 'darwin') {
     await systemPreferences.askForMediaAccess('microphone').catch(() => false)
   }

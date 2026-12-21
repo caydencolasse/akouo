@@ -61,7 +61,11 @@ function registerToggle(settings: Settings): boolean {
   registeredToggle = null
   if (settings.recordingMode === 'push-to-talk' || !settings.toggleHotkey) return true
   try {
-    const ok = globalShortcut.register(settings.toggleHotkey, () => handlers?.onToggle())
+    const ok = globalShortcut.register(settings.toggleHotkey, () => {
+      console.log('[hotkeys] shortcut pressed')
+      handlers?.onToggle()
+    })
+    if (!ok) console.warn('[hotkeys] could not register', settings.toggleHotkey, '(another app may be using it)')
     if (ok) registeredToggle = settings.toggleHotkey
     return ok
   } catch {
@@ -83,6 +87,7 @@ function startPushToTalk(settings: Settings): boolean {
     hook.uIOhook.on('keydown', (e) => {
       if (e.keycode === pushKeyCode && !pushDown) {
         pushDown = true
+        console.log('[hotkeys] hold key down')
         handlers?.onPushStart()
       }
     })
@@ -104,6 +109,7 @@ function startPushToTalk(settings: Settings): boolean {
 
 function setStatus(next: HotkeyStatus) {
   const changed = JSON.stringify(next) !== JSON.stringify(status)
+  if (changed) console.log('[hotkeys]', JSON.stringify(next), 'shortcut:', lastSettings?.toggleHotkey, 'hold key:', lastSettings?.pushToTalkKey)
   status = next
   if (changed) onStatusChange?.(status)
 }

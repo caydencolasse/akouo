@@ -38,6 +38,7 @@ export class Dictation {
   }
 
   private set(state: DictationState, extra: Omit<StatusEvent, 'state'> = {}) {
+    console.log('[dictation]', state, extra.message ?? '')
     this.state = state
     this.hooks.broadcast({ state, ...extra })
   }
