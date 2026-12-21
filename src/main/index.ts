@@ -301,6 +301,11 @@ app.whenReady().then(async () => {
   tray.on('click', showMain)
   updateTray(false)
 
+  // Ask macOS for keyboard access up front; this adds akouo to the Accessibility list and
+  // shows the system prompt. akouo turns hold-to-talk on as soon as it's allowed.
+  if (process.platform === 'darwin' && !systemPreferences.isTrustedAccessibilityClient(false)) {
+    systemPreferences.isTrustedAccessibilityClient(true)
+  }
   onHotkeyStatus((s) => broadcast('hotkeys:changed', s))
   const settings = getSettings()
   registerHotkeys(settings)
