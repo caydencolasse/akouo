@@ -30,6 +30,7 @@ export function Home() {
   useEffect(() => {
     refresh()
     const offs = [
+      window.akouo.engine.onHotkeys((hotkeys) => setEngine((e) => (e ? { ...e, hotkeys } : e))),
       window.akouo.dictation.onStatus(setStatus),
       window.akouo.history.onAdded((e) => {
         setLast(e)
@@ -80,6 +81,8 @@ export function Home() {
           </ul>
         </Card>
       )}
+
+      {engine && <ShortcutWarning engine={engine} />}
 
       <div className="hero card">
         <button
@@ -146,5 +149,41 @@ function Stat({ label, value }: { label: string; value: string }) {
       <div className="stat-value">{value}</div>
       <div className="muted small">{label}</div>
     </div>
+  )
+}
+
+function ShortcutWarning({ engine }: { engine: EngineStatus }) {
+  const t = useT()
+  const { settings, go } = useApp()
+  const platform = window.akouo.app.platform
+  const k = engine.hotkeys
+  const wantPush = settings.recordingMode !== 'toggle' && engine.pushToTalkAvailable
+  const wantToggle = settings.recordingMode !== 'push-to-talk'
+  const needsAccess = wantPush && k.needsAccessibility
+  const taken = wantToggle && !k.toggleOk
+  if (!needsAccess && !taken) return null
+  return (
+    <Card title={t('home.keys.title')}>
+      {needsAccess && (
+        <>
+          <Notice kind="warn">{t('home.keys.access', { key: keyLabel(settings.pushToTalkKey, platform) })}</Notice>
+          <div className="button-row">
+            <button className="btn" onClick={() => window.akouo.app.requestAccessibility()}>
+              {t('home.keys.openAccess')}
+            </button>
+          </div>
+        </>
+      )}
+      {taken && (
+        <>
+          <Notice kind="warn">{t('home.keys.taken', { hotkey: shortcutLabel(settings.toggleHotkey, platform) })}</Notice>
+          <div className="button-row">
+            <button className="btn ghost" onClick={() => go('settings')}>
+              {t('home.keys.change')}
+            </button>
+          </div>
+        </>
+      )}
+    </Card>
   )
 }

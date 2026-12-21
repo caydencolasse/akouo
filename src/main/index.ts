@@ -7,7 +7,7 @@ import { explainHttpError, joinUrl, testProvider } from './ai'
 import { appleStatus } from './apple'
 import { sttProvider, type AiProviderId } from '@shared/providers'
 import { Dictation } from './dictation'
-import { applyHotkeys, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
+import { applyHotkeys, hotkeyStatus, onHotkeyStatus, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
 import { cancelDownload, deleteModel, downloadModel, listModels, migrateModelFiles } from './models'
 import {
   dataDir,
@@ -208,6 +208,7 @@ function registerIpc() {
       engineVersion: bin ? await engineVersion(bin) : null,
       modelPresent: !!mp && existsSync(mp),
       pushToTalkAvailable: pushToTalkAvailable(),
+      hotkeys: hotkeyStatus(),
       platform: process.platform
     }
   })
@@ -300,6 +301,7 @@ app.whenReady().then(async () => {
   tray.on('click', showMain)
   updateTray(false)
 
+  onHotkeyStatus((s) => broadcast('hotkeys:changed', s))
   const settings = getSettings()
   registerHotkeys(settings)
 })

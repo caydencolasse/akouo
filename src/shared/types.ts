@@ -113,6 +113,7 @@ export interface EngineStatus {
   engineVersion: string | null
   modelPresent: boolean
   pushToTalkAvailable: boolean
+  hotkeys: { toggleOk: boolean; pushOk: boolean; needsAccessibility: boolean }
   platform: string
 }
 

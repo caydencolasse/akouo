@@ -32,6 +32,11 @@ export const en = {
   'home.setup.mic': 'Allow microphone access',
   'home.setup.access': 'Allow Accessibility access (so akouo can paste for you)',
   'home.setup.fix': 'Fix',
+  'home.keys.title': 'Your shortcut isn’t working yet',
+  'home.keys.access': 'To use the {key} key, allow akouo in System Settings → Privacy & Security → Accessibility. akouo switches it on by itself once you do.',
+  'home.keys.taken': '{hotkey} is being used by another app. Quit that app or choose a different shortcut in Settings; akouo keeps trying in the background.',
+  'home.keys.openAccess': 'Open Accessibility settings',
+  'home.keys.change': 'Change shortcut',
   'home.setup.done': 'All set — you are ready to dictate.',
 
   'history.title': 'Transcription history',

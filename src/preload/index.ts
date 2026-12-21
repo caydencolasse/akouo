@@ -46,7 +46,8 @@ const api = {
     onChange: (cb: (m: ModelState[]) => void) => on('models:changed', cb)
   },
   engine: {
-    status: (): Promise<EngineStatus> => ipcRenderer.invoke('engine:status')
+    status: (): Promise<EngineStatus> => ipcRenderer.invoke('engine:status'),
+    onHotkeys: (cb: (s: EngineStatus['hotkeys']) => void) => on('hotkeys:changed', cb)
   },
   dictation: {
     toggle: (): Promise<void> => ipcRenderer.invoke('dictation:toggle'),
