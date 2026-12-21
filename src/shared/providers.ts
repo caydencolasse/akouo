@@ -7,6 +7,7 @@ export type AiProviderId =
   | 'openai'
   | 'gemini'
   | 'xai'
+  | 'perplexity'
   | 'groq'
   | 'openrouter'
   | 'custom'
@@ -109,6 +110,20 @@ export const AI_PROVIDERS: AiProvider[] = [
     keyUrl: 'https://console.x.ai',
     defaultModel: 'grok-4.7',
     suggestedModels: ['grok-4.7', 'grok-4.6'],
+    onDevice: false
+  },
+  {
+    id: 'perplexity',
+    name: 'Perplexity',
+    maker: 'Perplexity',
+    blurb: 'Perplexity’s Sonar models with your own Perplexity API key.',
+    api: 'openai',
+    baseUrl: 'https://api.perplexity.ai',
+    editableUrl: false,
+    needsKey: true,
+    keyUrl: 'https://www.perplexity.ai/account/api/keys',
+    defaultModel: 'sonar',
+    suggestedModels: ['sonar', 'sonar-pro'],
     onDevice: false
   },
   {

@@ -80,8 +80,8 @@ describe('settings from the first version', () => {
     expect(s.ai.baseUrls.local).toBe('http://localhost:11434/v1')
   })
   it('keeps a Groq speech-to-text setup', () => {
-    const s = withDefaults({ engine: 'openai-compatible', openaiTranscription: { baseUrl: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3-turbo' } } as never)
+    const s = withDefaults({ engine: 'cloud', openaiTranscription: { baseUrl: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3-turbo' } } as never)
     expect(s.transcription.provider).toBe('groq')
-    expect(s.engine).toBe('openai-compatible')
+    expect(s.engine).toBe('cloud')
   })
 })

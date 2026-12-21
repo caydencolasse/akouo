@@ -25,7 +25,7 @@ describe('basic cleanup', () => {
     expect(removeFillers('えーと、明日行きます', 'ja')).toBe('明日行きます')
     expect(removeFillers('嗯，我们明天见', 'zh')).toBe('我们明天见')
   })
-  it('strips whisper noise markers', () => {
+  it('strips noise markers', () => {
     expect(stripNoise('[BLANK_AUDIO] hello (music)')).toBe('hello')
   })
   it('turns "new line" and "new paragraph" into breaks', () => {

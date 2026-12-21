@@ -12,14 +12,13 @@ npm install --no-audit --no-fund
 node node_modules/electron/install.js >/dev/null 2>&1 || true
 
 mkdir -p bin
-if [ ! -x bin/whisper-cli ]; then
-  if command -v cmake >/dev/null; then
-    echo "› Building the speech engine into the app (one time, a few minutes)…"
-    bash scripts/setup-whisper.sh || echo "  Couldn't build it; akouo will use the Homebrew copy (brew install whisper-cpp)."
-  else
-    echo "  Tip: run 'brew install cmake' and re-run this to bundle the speech engine inside the app."
-    echo "  For now akouo will use the Homebrew copy (brew install whisper-cpp)."
+if [ ! -x bin/akouo-engine ]; then
+  if ! command -v cmake >/dev/null && command -v brew >/dev/null; then
+    echo "› Installing cmake (needed once to build the speech engine)…"
+    brew install cmake
   fi
+  echo "› Building the akouo speech engine into the app (one time, a few minutes)…"
+  bash scripts/setup-engine.sh || echo "  Couldn't build the speech engine. Install cmake (brew install cmake) and run this again."
 fi
 bash scripts/setup-apple.sh || echo "  Apple Intelligence helper skipped (needs macOS 26 and Xcode)."
 

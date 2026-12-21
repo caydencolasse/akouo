@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Stand-in for whisper-cli in tests: records its arguments and writes the JSON whisper.cpp would.
-[ "${1:-}" = "--version" ] && { echo "whisper.cpp version: 0.0.0-test"; exit 0; }
+# Stand-in for the speech engine in tests: writes the JSON the real engine would.
+[ "${1:-}" = "--version" ] && { echo "version: 0.0.0-test"; exit 0; }
 out=""; lang="en"
 while [ $# -gt 0 ]; do
   case "$1" in

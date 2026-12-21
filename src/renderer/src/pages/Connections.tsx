@@ -5,6 +5,7 @@ import { DEFAULT_CLEANUP_PROMPT } from '@shared/text'
 import { useT } from '../i18n'
 import { useApp } from '../state'
 import { Card, Notice, PageHeader, Toggle } from '../components/ui'
+import { ProviderLogo } from '../components/ProviderLogo'
 
 export function Connections() {
   const t = useT()
@@ -41,15 +42,15 @@ function SpeechCard() {
   return (
     <Card title={t('conn.transcription')}>
       <div className="choice-list">
-        <label className={`choice ${settings.engine === 'whispercpp' ? 'selected' : ''}`}>
-          <input type="radio" checked={settings.engine === 'whispercpp'} onChange={() => update({ engine: 'whispercpp' })} />
+        <label className={`choice ${settings.engine === 'local' ? 'selected' : ''}`}>
+          <input type="radio" checked={settings.engine === 'local'} onChange={() => update({ engine: 'local' })} />
           <div>
             <div>{t('conn.local')}</div>
             <div className="muted small">{t('conn.localHelp')}</div>
           </div>
         </label>
-        <label className={`choice ${settings.engine === 'openai-compatible' ? 'selected' : ''}`}>
-          <input type="radio" checked={settings.engine === 'openai-compatible'} onChange={() => update({ engine: 'openai-compatible' })} />
+        <label className={`choice ${settings.engine === 'cloud' ? 'selected' : ''}`}>
+          <input type="radio" checked={settings.engine === 'cloud'} onChange={() => update({ engine: 'cloud' })} />
           <div>
             <div>{t('conn.server')}</div>
             <div className="muted small">{t('conn.serverHelp')}</div>
@@ -57,7 +58,7 @@ function SpeechCard() {
         </label>
       </div>
 
-      {settings.engine === 'openai-compatible' && (
+      {settings.engine === 'cloud' && (
         <div className="server-form">
           <div className="segmented" role="radiogroup" aria-label={t('conn.transcription')}>
             {STT_PROVIDERS.map((s) => (
@@ -144,6 +145,7 @@ function ProviderTile({ p, selected, active, onClick }: { p: AiProvider; selecte
   const hasKey = !p.needsKey || !!settings.savedKeys[p.id]
   return (
     <button className={`provider ${selected ? 'selected' : ''}`} onClick={onClick} aria-pressed={selected}>
+      <ProviderLogo id={p.id} name={p.name} />
       <span className="provider-name">{p.name}</span>
       <span className="muted small">{p.maker}</span>
       <span className="provider-tags">
@@ -192,7 +194,8 @@ function ProviderPanel({ p }: { p: AiProvider }) {
   return (
     <div className="provider-panel">
       <div className="card-head">
-        <h3>
+        <h3 className="panel-title">
+          <ProviderLogo id={p.id} name={p.name} />
           {p.name} <span className="muted small">· {p.maker}</span>
         </h3>
         {p.onDevice && <span className="chip ok">{t('conn.private')}</span>}

@@ -23,7 +23,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Bundle the speech engine
-        run: bash scripts/setup-whisper.sh
+        run: bash scripts/setup-engine.sh
       - name: Bundle the Apple Intelligence helper
         run: bash scripts/setup-apple.sh
         continue-on-error: true # needs a runner with Xcode 26

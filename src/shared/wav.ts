@@ -18,7 +18,7 @@ export function resample(input: Float32Array, fromRate: number, toRate = TARGET_
   return out
 }
 
-// Encode mono float samples as a 16-bit PCM WAV file, the format whisper.cpp reads.
+// Encode mono float samples as a 16-bit PCM WAV file, the format the speech engine reads.
 export function encodeWav(samples: Float32Array, sampleRate = TARGET_SAMPLE_RATE): Uint8Array {
   const buffer = new ArrayBuffer(44 + samples.length * 2)
   const view = new DataView(buffer)

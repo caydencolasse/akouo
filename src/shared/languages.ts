@@ -1,4 +1,4 @@
-// Languages Whisper can transcribe (ISO 639-1 codes used by whisper.cpp).
+// Languages the speech engine can transcribe (ISO 639-1 codes).
 export const SPOKEN_LANGUAGES: { code: string; name: string }[] = [
   { code: 'auto', name: 'Auto-detect' },
   { code: 'af', name: 'Afrikaans' }, { code: 'ar', name: 'العربية (Arabic)' }, { code: 'hy', name: 'Հայերեն (Armenian)' },

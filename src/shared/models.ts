@@ -1,6 +1,7 @@
 import type { ModelInfo } from './types'
 
-// Whisper models in ggml format, hosted by the whisper.cpp project on Hugging Face.
+// Speech models for the on-device engine. They download from a public model host and are saved
+// in akouo's data folder under akouo's own file names (localFile).
 export const MODEL_BASE_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/'
 
 export const MODEL_CATALOG: ModelInfo[] = [
@@ -23,6 +24,10 @@ export const MODEL_CATALOG: ModelInfo[] = [
   { id: 'large-v3-turbo', name: 'Large v3 Turbo', file: 'ggml-large-v3-turbo.bin', sizeMB: 1620, multilingual: true, speed: 3, accuracy: 5 },
   { id: 'large-v3', name: 'Large v3', file: 'ggml-large-v3.bin', sizeMB: 3100, multilingual: true, speed: 1, accuracy: 5 }
 ]
+
+export function localFile(m: ModelInfo): string {
+  return `akouo-speech-${m.id}.bin`
+}
 
 export function findModel(id: string): ModelInfo | undefined {
   return MODEL_CATALOG.find((m) => m.id === id)

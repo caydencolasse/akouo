@@ -4,7 +4,7 @@ import type { AiProviderId, SttProviderId } from './providers'
 // API keys are stored per service; speech and AI share a key when they use the same company.
 export type KeyName = AiProviderId | 'stt-custom'
 
-export type TranscriptionEngine = 'whispercpp' | 'openai-compatible'
+export type TranscriptionEngine = 'local' | 'cloud'
 export type CleanupMode = 'off' | 'basic' | 'ai'
 export type RecordingMode = 'push-to-talk' | 'toggle' | 'both'
 
@@ -21,8 +21,8 @@ export interface Settings {
   toggleHotkey: string // Electron accelerator, e.g. "CommandOrControl+Shift+Space"
   pushToTalkKey: string // key name from PUSH_TO_TALK_KEYS
   microphoneId: string // '' = system default
-  spokenLanguage: string // whisper language code or 'auto'
-  translateToEnglish: boolean // whisper's built-in translate
+  spokenLanguage: string // language code or 'auto'
+  translateToEnglish: boolean // the engine's built-in translation to English
   outputLanguage: string // 'same' or a language code (uses AI cleanup to translate)
   autoPaste: boolean
   restoreClipboard: boolean
@@ -30,9 +30,9 @@ export interface Settings {
 
   // Transcription
   engine: TranscriptionEngine
-  whisperBinaryPath: string // '' = auto-detect
-  whisperModel: string // model id from MODEL_CATALOG
-  whisperThreads: number // 0 = auto
+  engineBinaryPath: string // '' = auto-detect
+  speechModel: string // model id from MODEL_CATALOG
+  engineThreads: number // 0 = auto
   transcription: { provider: SttProviderId; model: string; baseUrl: string }
 
   // Cleanup
@@ -108,8 +108,8 @@ export interface StatusEvent {
 }
 
 export interface EngineStatus {
-  whisperBinary: string | null
-  whisperVersion: string | null
+  engineBinary: string | null
+  engineVersion: string | null
   modelPresent: boolean
   pushToTalkAvailable: boolean
   platform: string

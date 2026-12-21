@@ -5,28 +5,25 @@ import { delimiter, join } from 'node:path'
 import type { TranscribeOptions, TranscribeResult } from './index'
 
 const EXE = process.platform === 'win32' ? '.exe' : ''
-const NAMES = ['whisper-cli', 'whisper-cpp', 'whisper']
+// akouo's own copy of the engine, built by `npm run setup:engine` and bundled inside the app.
+const BUNDLED = 'akouo-engine'
+// A system-wide install of the same open-source engine also works, as a fallback.
+const SYSTEM_NAMES = ['whisper-cli', 'whisper-cpp']
 
-// Where to look for the whisper.cpp command-line program, in order.
-export function whisperCandidates(extraDirs: string[]): string[] {
-  const dirs = [
-    ...extraDirs,
-    ...(process.env.PATH ?? '').split(delimiter),
-    '/opt/homebrew/bin',
-    '/usr/local/bin',
-    '/usr/bin'
-  ].filter(Boolean)
-  const out: string[] = []
-  for (const d of dirs) for (const n of NAMES) out.push(join(d, n + EXE))
+// Where to look for the speech engine program, in order.
+export function engineCandidates(extraDirs: string[]): string[] {
+  const out = extraDirs.map((d) => join(d, BUNDLED + EXE))
+  const dirs = [...(process.env.PATH ?? '').split(delimiter), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'].filter(Boolean)
+  for (const d of dirs) for (const n of SYSTEM_NAMES) out.push(join(d, n + EXE))
   return out
 }
 
-export function findWhisperBinary(configured: string, extraDirs: string[]): string | null {
+export function findEngineBinary(configured: string, extraDirs: string[]): string | null {
   if (configured && existsSync(configured)) return configured
-  return whisperCandidates(extraDirs).find((p) => existsSync(p)) ?? null
+  return engineCandidates(extraDirs).find((p) => existsSync(p)) ?? null
 }
 
-export function whisperVersion(bin: string): Promise<string | null> {
+export function engineVersion(bin: string): Promise<string | null> {
   return new Promise((resolve) => {
     execFile(bin, ['--version'], { timeout: 5000 }, (err, stdout, stderr) => {
       const text = `${stdout}${stderr}`
@@ -36,12 +33,12 @@ export function whisperVersion(bin: string): Promise<string | null> {
   })
 }
 
-interface WhisperJson {
+interface EngineJson {
   result?: { language?: string }
   transcription?: { text: string }[]
 }
 
-export async function transcribeWhisperCpp(
+export async function transcribeLocal(
   bin: string,
   modelPath: string,
   wavPath: string,
@@ -56,7 +53,7 @@ export async function transcribeWhisperCpp(
     '-t', String(threads),
     '-oj', '-of', outBase,
     '-np', '-nt',
-    // Reduce made-up text on silence (see whisper.cpp docs on hallucinations).
+    // Keep the engine from inventing words during silence.
     '-sns'
   ]
   if (opts.translate) args.push('-tr')
@@ -74,12 +71,12 @@ export async function transcribeWhisperCpp(
     child.on('close', (code) => {
       clearTimeout(timer)
       if (code === 0) resolve()
-      else reject(new Error(`whisper.cpp exited with code ${code}: ${stderr.split('\n').slice(-5).join(' ').trim()}`))
+      else reject(new Error(`The speech engine stopped with code ${code}: ${stderr.split('\n').slice(-5).join(' ').trim()}`))
     })
   })
 
   const jsonPath = outBase + '.json'
-  const data = JSON.parse(readFileSync(jsonPath, 'utf8')) as WhisperJson
+  const data = JSON.parse(readFileSync(jsonPath, 'utf8')) as EngineJson
   rmSync(jsonPath, { force: true })
   const text = (data.transcription ?? []).map((s) => s.text).join('').trim()
   return { text, language: data.result?.language ?? opts.language }

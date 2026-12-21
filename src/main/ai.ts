@@ -111,6 +111,11 @@ export async function testProvider(settings: Settings, providerId: AiProviderId)
           ? { authorization: `Bearer ${key}` }
           : {}
     const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) })
+    if (res.status === 404) {
+      // Some services have no model list; a one-word request proves the key and model work.
+      await chat(settings, p.id, 'Reply with the word ok.', 'ok')
+      return { ok: true, message: `Connected to ${p.name}.`, models: [] }
+    }
     if (!res.ok) return { ok: false, message: explainHttpError(p.name, res.status, await res.text()) }
     const data = (await res.json()) as { data?: { id: string }[]; models?: { name?: string; id?: string }[] }
     const models = (data.data ?? []).map((m) => m.id).filter(Boolean).sort()
@@ -120,6 +125,7 @@ export async function testProvider(settings: Settings, providerId: AiProviderId)
       return { ok: true, message: 'Connected, but no models are installed yet. In Terminal run: ollama pull qwen3', models }
     return { ok: true, message: `Connected to ${p.name}. ${models.length} model(s) available.${note}`, models }
   } catch (e) {
+    if (e instanceof AiError) return { ok: false, message: e.message }
     return { ok: false, message: networkError(p.name, url, e).message }
   }
 }

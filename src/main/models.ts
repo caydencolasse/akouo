@@ -2,15 +2,24 @@ import { createWriteStream, existsSync, renameSync, rmSync, statSync } from 'nod
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { MODEL_BASE_URL, MODEL_CATALOG, findModel } from '@shared/models'
+import { MODEL_BASE_URL, MODEL_CATALOG, findModel, localFile } from '@shared/models'
 import type { ModelState } from '@shared/types'
 import { modelsDir } from './store'
 
 const active = new Map<string, { progress: number; abort: AbortController }>()
 
+// Models downloaded by earlier versions kept the host's file names; give them akouo's names.
+export function migrateModelFiles(): void {
+  for (const m of MODEL_CATALOG) {
+    const oldPath = join(modelsDir(), m.file)
+    const newPath = join(modelsDir(), localFile(m))
+    if (existsSync(oldPath) && !existsSync(newPath)) renameSync(oldPath, newPath)
+  }
+}
+
 export function listModels(): ModelState[] {
   return MODEL_CATALOG.map((m) => {
-    const file = join(modelsDir(), m.file)
+    const file = join(modelsDir(), localFile(m))
     const dl = active.get(m.id)
     return {
       ...m,
@@ -27,7 +36,7 @@ export async function downloadModel(id: string, onProgress: (id: string, progres
   if (active.has(id)) return
   const abort = new AbortController()
   active.set(id, { progress: 0, abort })
-  const dest = join(modelsDir(), m.file)
+  const dest = join(modelsDir(), localFile(m))
   const part = dest + '.part'
   try {
     const res = await fetch(MODEL_BASE_URL + m.file, { signal: abort.signal })
@@ -62,5 +71,5 @@ export function cancelDownload(id: string): void {
 
 export function deleteModel(id: string): void {
   const m = findModel(id)
-  if (m) rmSync(join(modelsDir(), m.file), { force: true })
+  if (m) rmSync(join(modelsDir(), localFile(m)), { force: true })
 }

@@ -1,6 +1,6 @@
 import { encodeWav, resample, rms } from '@shared/wav'
 
-// Captures the microphone while dictating and produces a 16 kHz mono WAV for whisper.
+// Captures the microphone while dictating and produces a 16 kHz mono WAV for the speech engine.
 export class Recorder {
   private ctx: AudioContext | null = null
   private stream: MediaStream | null = null

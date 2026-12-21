@@ -8,7 +8,7 @@ import { appleStatus } from './apple'
 import { sttProvider, type AiProviderId } from '@shared/providers'
 import { Dictation } from './dictation'
 import { applyHotkeys, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
-import { cancelDownload, deleteModel, downloadModel, listModels } from './models'
+import { cancelDownload, deleteModel, downloadModel, listModels, migrateModelFiles } from './models'
 import {
   dataDir,
   deleteHistory,
@@ -20,8 +20,8 @@ import {
   updateHistory,
   updateSettings
 } from './store'
-import { modelPath, whisperBinary } from './transcribe'
-import { whisperVersion } from './transcribe/whispercpp'
+import { modelPath, engineBinary } from './transcribe'
+import { engineVersion } from './transcribe/engine'
 
 let mainWindow: BrowserWindow | null = null
 let overlay: BrowserWindow | null = null
@@ -201,11 +201,11 @@ function registerIpc() {
 
   ipcMain.handle('engine:status', async () => {
     const s = getSettings()
-    const bin = whisperBinary(s)
-    const mp = modelPath(s.whisperModel)
+    const bin = engineBinary(s)
+    const mp = modelPath(s.speechModel)
     return {
-      whisperBinary: bin,
-      whisperVersion: bin ? await whisperVersion(bin) : null,
+      engineBinary: bin,
+      engineVersion: bin ? await engineVersion(bin) : null,
       modelPresent: !!mp && existsSync(mp),
       pushToTalkAvailable: pushToTalkAvailable(),
       platform: process.platform
@@ -292,6 +292,7 @@ app.whenReady().then(async () => {
 
   // Keep the native menu on macOS (Edit shortcuts); hide the File/Edit bar elsewhere.
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
+  migrateModelFiles()
   registerIpc()
   createOverlay()
   createMainWindow()

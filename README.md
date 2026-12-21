@@ -25,13 +25,7 @@ npm install
 npm run dev
 ```
 
-Then install the speech engine (one time):
-
-| Computer | How |
-| --- | --- |
-| Mac | `brew install whisper-cpp` (or `npm run setup:whisper` to build it into the app folder) |
-| Windows | Download `whisper-bin-x64.zip` from the [whisper.cpp releases](https://github.com/ggml-org/whisper.cpp/releases), unzip, and in **akouo → Models** click **whisper-cli…** and pick `whisper-cli.exe` |
-| Linux | `npm run setup:whisper` (needs `git`, `cmake` and `build-essential`) |
+Then set up the akouo speech engine (one time). On a Mac the easiest way is `npm run app:mac` (below), which builds the engine into the app. On Windows or Linux run `npm run setup:engine` (needs `git`, `cmake` and a C++ compiler).
 
 Open **Models** and download a model. **Base** (142 MB) is fast and a good first try; **Large v3 Turbo (compressed)** (574 MB) is the most accurate multilingual choice for everyday use.
 
@@ -63,7 +57,7 @@ Installers land in `dist/`. GitHub also builds the Mac installer on every push (
  hold key ──▶ floating pill records the mic (16 kHz WAV)
                     │
                     ▼
-   speech-to-text: whisper.cpp on your computer   (or any OpenAI-compatible server)
+   speech-to-text: akouo speech engine on your computer   (or OpenAI / Groq / your own server)
                     │  text + detected language
                     ▼
    cleanup: offline rules ─▶ optional AI model (Apple / open-source / Claude, ChatGPT, Gemini, Grok…)
@@ -100,10 +94,10 @@ npm run build      # production build into out/
 - Edit mode: highlight text and say "make this shorter" or "turn this into bullets"
 - Per-app styles (casual in Slack, formal in email) using the focused app's name
 - Streaming transcription so words appear while you speak
-- Voice activity detection (whisper.cpp `--vad`) to trim silence
-- Bundled whisper.cpp builds in CI for one-click installs on every platform
+- Voice activity detection to trim silence before transcribing
+- Bundled speech engine builds for Windows and Linux installers
 - Auto-update via GitHub Releases
 
 ## License
 
-MIT
+MIT. akouo includes open-source components under their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

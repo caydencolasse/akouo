@@ -21,7 +21,7 @@ function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-// Whisper sometimes emits these for silence or noise.
+// Speech models sometimes emit these for silence or noise.
 const NOISE_PATTERNS = [
   /\[(BLANK_AUDIO|MUSIC|NOISE|SILENCE|INAUDIBLE|APPLAUSE|LAUGHTER)\]/gi,
   /\((music|silence|inaudible|noise|applause|laughs?)\)/gi,

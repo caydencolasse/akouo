@@ -5,8 +5,6 @@ import { useApp } from '../state'
 import { Card, Meter, Notice, PageHeader } from '../components/ui'
 import { Icon } from '../components/Icon'
 
-const RELEASES = 'https://github.com/ggml-org/whisper.cpp/releases'
-
 export function Models() {
   const t = useT()
   const { settings, update } = useApp()
@@ -32,7 +30,7 @@ export function Models() {
       })
     ]
     return () => offs.forEach((o) => o())
-  }, [settings.whisperBinaryPath, settings.whisperModel])
+  }, [settings.engineBinaryPath, settings.speechModel])
 
   const download = async (id: string) => {
     setError('')
@@ -40,12 +38,12 @@ export function Models() {
     const res = await window.akouo.models.download(id)
     if (!res.ok && res.message && !/abort/i.test(res.message)) setError(res.message)
     // Pick the first model you download automatically.
-    if (res.ok && !models.some((m) => m.downloaded)) await update({ whisperModel: id })
+    if (res.ok && !models.some((m) => m.downloaded)) await update({ speechModel: id })
   }
 
   const pickBinary = async () => {
-    const path = await window.akouo.app.pickFile('Choose whisper-cli')
-    if (path) await update({ whisperBinaryPath: path })
+    const path = await window.akouo.app.pickFile(t('models.chooseFile'))
+    if (path) await update({ engineBinaryPath: path })
   }
 
   const how = platform === 'darwin' ? t('models.engineHowMac') : platform === 'win32' ? t('models.engineHowWin') : t('models.engineHowLinux')
@@ -54,13 +52,10 @@ export function Models() {
     <div className="page">
       <PageHeader title={t('models.title')} subtitle={t('models.help')} />
 
-      {settings.engine === 'whispercpp' && (
+      {settings.engine === 'local' && (
         <Card title={t('models.engine')}>
-          {engine?.whisperBinary ? (
-            <Notice kind="ok">
-              {t('models.engineFound', { path: engine.whisperBinary })}
-              {engine.whisperVersion && engine.whisperVersion !== 'unknown' ? ` (v${engine.whisperVersion})` : ''}
-            </Notice>
+          {engine?.engineBinary ? (
+            <Notice kind="ok">{t('models.engineFound')}</Notice>
           ) : (
             <>
               <Notice kind="warn">{t('models.engineMissing')}</Notice>
@@ -68,15 +63,14 @@ export function Models() {
             </>
           )}
           <div className="button-row">
-            <button className="btn ghost" onClick={pickBinary}>
-              whisper-cli…
-            </button>
-            <button className="btn ghost" onClick={() => window.akouo.app.openExternal(RELEASES)}>
-              {t('models.openReleases')}
-            </button>
             <button className="btn ghost" onClick={refresh}>
               <Icon name="refresh" size={14} /> {t('models.recheck')}
             </button>
+            {!engine?.engineBinary && (
+              <button className="btn ghost" onClick={pickBinary}>
+                {t('models.chooseFile')}
+              </button>
+            )}
           </div>
         </Card>
       )}
@@ -85,7 +79,7 @@ export function Models() {
 
       <div className="model-grid">
         {models.map((m) => {
-          const active = settings.whisperModel === m.id
+          const active = settings.speechModel === m.id
           return (
             <div key={m.id} className={`model card ${active ? 'active' : ''}`}>
               <div className="model-head">
@@ -123,7 +117,7 @@ export function Models() {
                       <Icon name="check" size={12} /> {t('models.active')}
                     </span>
                   ) : (
-                    <button className="btn small" onClick={() => update({ whisperModel: m.id })}>
+                    <button className="btn small" onClick={() => update({ speechModel: m.id })}>
                       {t('models.use')}
                     </button>
                   )}

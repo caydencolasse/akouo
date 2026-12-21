@@ -22,7 +22,7 @@ const MIN_DURATION_MS = 350
 const MIN_LEVEL = 0.003 // below this the recording is silence
 
 const FRIENDLY_ERRORS: Record<string, string> = {
-  WHISPER_MISSING: 'whisper.cpp is not installed. Open akouo → Models to set it up.',
+  ENGINE_MISSING: 'The akouo speech engine isn’t set up yet. Open akouo → Models to set it up.',
   MODEL_MISSING: 'The selected speech model is not downloaded. Open akouo → Models to download it.'
 }
 
@@ -103,7 +103,7 @@ export class Dictation {
       durationMs,
       processingMs: 0,
       engine: settings.engine,
-      model: settings.engine === 'whispercpp' ? settings.whisperModel : settings.transcription.model,
+      model: settings.engine === 'local' ? settings.speechModel : settings.transcription.model,
       cleanup: settings.cleanupMode,
       pasted: false,
       audioPath: settings.keepAudio ? wavPath : undefined

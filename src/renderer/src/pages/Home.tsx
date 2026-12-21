@@ -37,11 +37,11 @@ export function Home() {
       })
     ]
     return () => offs.forEach((o) => o())
-  }, [settings.whisperModel, settings.engine])
+  }, [settings.speechModel, settings.engine])
 
-  const usingLocal = settings.engine === 'whispercpp'
+  const usingLocal = settings.engine === 'local'
   const steps = [
-    usingLocal && { done: !!engine?.whisperBinary, label: t('home.setup.whisper'), fix: () => go('models') },
+    usingLocal && { done: !!engine?.engineBinary, label: t('home.setup.engine'), fix: () => go('models') },
     usingLocal && { done: !!engine?.modelPresent, label: t('home.setup.model'), fix: () => go('models') },
     { done: perms?.microphone === 'granted', label: t('home.setup.mic'), fix: () => window.akouo.app.openPrivacySettings('microphone') },
     platform === 'darwin' && {

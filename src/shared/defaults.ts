@@ -18,10 +18,10 @@ export const DEFAULT_SETTINGS: Settings = {
   restoreClipboard: true,
   pressEnterAfterPaste: false,
 
-  engine: 'whispercpp',
-  whisperBinaryPath: '',
-  whisperModel: 'base',
-  whisperThreads: 0,
+  engine: 'local',
+  engineBinaryPath: '',
+  speechModel: 'base',
+  engineThreads: 0,
   transcription: { provider: 'openai', model: 'gpt-transcribe', baseUrl: '' },
 
   cleanupMode: 'basic',
@@ -56,7 +56,15 @@ export function withDefaults(stored: Partial<Settings> | undefined): Settings {
     if (oldStt.baseUrl.includes('groq.com')) Object.assign(transcription, { provider: 'groq', model: oldStt.model || 'whisper-large-v3-turbo' })
     else if (!oldStt.baseUrl.includes('openai.com')) Object.assign(transcription, { provider: 'custom', baseUrl: oldStt.baseUrl, model: oldStt.model || 'whisper-1' })
   }
-  const { openaiTranscription: _old, ...rest } = s as Record<string, unknown>
+  // Earlier versions used different names for the speech engine settings.
+  const legacy = s as Record<string, unknown>
+  if (legacy.engine === 'whispercpp') legacy.engine = 'local'
+  if (legacy.engine === 'openai-compatible') legacy.engine = 'cloud'
+  for (const [from, to] of [['whisperModel', 'speechModel'], ['whisperBinaryPath', 'engineBinaryPath'], ['whisperThreads', 'engineThreads']]) {
+    if (legacy[from] !== undefined && legacy[to] === undefined) legacy[to] = legacy[from]
+    delete legacy[from]
+  }
+  const { openaiTranscription: _old, ...rest } = legacy
   return {
     ...DEFAULT_SETTINGS,
     ...(rest as Partial<Settings>),
