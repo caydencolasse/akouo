@@ -8,12 +8,19 @@ import { setCancelKey } from './hotkeys'
 import { pasteText } from './paste'
 import { addHistory, audioDir, getSettings } from './store'
 import { transcribe } from './transcribe'
+import { lipRead } from './lipread'
+import { basicCleanup } from '@shared/text'
+import { isSilentCommand } from '@shared/keys'
 
 export interface DictationHooks {
   broadcast: (event: StatusEvent) => void
   showOverlay: () => void
   hideOverlay: (delayMs: number) => void
-  sendToRecorder: (channel: 'recorder:start' | 'recorder:stop' | 'recorder:cancel', payload?: unknown) => void
+  sendToRecorder: (
+    channel: 'recorder:start' | 'recorder:stop' | 'recorder:cancel' | 'recorder:startVideo' | 'recorder:stopVideo',
+    payload?: unknown
+  ) => void
+  prepareCamera: () => Promise<boolean> // asks for camera permission; false if refused
   isAppFocused: () => boolean
   onEntry: (entry: HistoryEntry) => void
 }
@@ -30,6 +37,7 @@ export class Dictation {
   private state: DictationState = 'idle'
   private startedAt = 0
   private safetyTimer: NodeJS.Timeout | null = null
+  private silent = false // the current recording is a silent (camera) one
 
   constructor(private hooks: DictationHooks) {}
 
@@ -38,9 +46,13 @@ export class Dictation {
   }
 
   private set(state: DictationState, extra: Omit<StatusEvent, 'state'> = {}) {
-    console.log('[dictation]', state, extra.message ?? '')
+    console.log('[dictation]', state, this.silent ? '(silent)' : '', extra.message ?? '')
     this.state = state
-    this.hooks.broadcast({ state, ...extra })
+    this.hooks.broadcast({ state, silent: this.silent, ...extra })
+  }
+
+  get isSilent(): boolean {
+    return this.silent && this.state === 'recording'
   }
 
   toggle(): void {
@@ -48,8 +60,35 @@ export class Dictation {
     else if (this.state === 'idle' || this.state === 'done' || this.state === 'error') this.start()
   }
 
+  // Silent dictation: the camera watches your lips instead of the microphone listening.
+  toggleSilent(): void {
+    if (this.state === 'recording') this.stop()
+    else if (this.state === 'idle' || this.state === 'done' || this.state === 'error') void this.startSilent()
+  }
+
+  async startSilent(): Promise<void> {
+    if (this.state === 'recording' || this.state === 'transcribing' || this.state === 'cleaning') return
+    const s = getSettings()
+    if (!s.silent.enabled) return
+    this.silent = true
+    this.hooks.showOverlay()
+    if (!(await this.hooks.prepareCamera())) {
+      this.set('error', { message: 'akouo needs camera access for silent dictation. Allow it in System Settings → Privacy & Security → Camera.' })
+      this.silent = false
+      this.hooks.hideOverlay(4000)
+      return
+    }
+    this.startedAt = Date.now()
+    this.hooks.sendToRecorder('recorder:startVideo', { cameraId: s.silent.cameraId, playSounds: s.playSounds })
+    setCancelKey(true, () => this.cancel())
+    this.set('recording')
+    // Astra reads short clips best, and long ones cost more: stop after two minutes.
+    this.safetyTimer = setTimeout(() => this.state === 'recording' && this.stop(), 2 * 60_000)
+  }
+
   start(): void {
     if (this.state === 'recording' || this.state === 'transcribing' || this.state === 'cleaning') return
+    this.silent = false
     const s = getSettings()
     this.startedAt = Date.now()
     if (s.showOverlay) this.hooks.showOverlay()
@@ -65,7 +104,7 @@ export class Dictation {
     this.clearTimers()
     setCancelKey(false, () => {})
     this.set('transcribing')
-    this.hooks.sendToRecorder('recorder:stop')
+    this.hooks.sendToRecorder(this.silent ? 'recorder:stopVideo' : 'recorder:stop')
   }
 
   cancel(): void {
@@ -74,6 +113,7 @@ export class Dictation {
     setCancelKey(false, () => {})
     this.hooks.sendToRecorder('recorder:cancel')
     this.set('idle', { message: 'Cancelled' })
+    this.silent = false
     this.hooks.hideOverlay(300)
   }
 
@@ -118,6 +158,12 @@ export class Dictation {
         this.hooks.hideOverlay(800)
         return null
       }
+      if (settings.silent.enabled && settings.silent.voiceCommand && isSilentCommand(result.text)) {
+        // "Silent dictation": switch to the camera instead of pasting the words.
+        this.state = 'idle'
+        void this.startSilent()
+        return null
+      }
       this.set('cleaning')
       const { text, note } = await cleanup(settings, result.text, result.language)
       const entry: HistoryEntry = { ...base, rawText: result.text, text, note, language: result.language, processingMs: Date.now() - t0 }
@@ -149,10 +195,73 @@ export class Dictation {
     }
   }
 
+  // The overlay sends the finished camera clip here.
+  async handleVideo(video: Uint8Array, mime: string, durationMs: number): Promise<HistoryEntry | null> {
+    const settings = getSettings()
+    if (durationMs < 600 || video.byteLength < 2000) {
+      this.silent = false
+      this.set('idle', { message: 'Too short to read' })
+      this.hooks.hideOverlay(800)
+      return null
+    }
+    const id = randomUUID()
+    const ext = mime.includes('mp4') ? 'mp4' : 'webm'
+    const path = join(tmpdir(), `akouo-silent-${id}.${ext}`)
+    writeFileSync(path, video)
+    const t0 = Date.now()
+    const base: HistoryEntry = {
+      id,
+      createdAt: this.startedAt || Date.now(),
+      rawText: '',
+      text: '',
+      language: settings.spokenLanguage,
+      durationMs,
+      processingMs: 0,
+      engine: 'silent',
+      model: settings.silent.model,
+      cleanup: 'basic',
+      pasted: false
+    }
+    try {
+      this.set('transcribing')
+      const raw = await lipRead(settings, path, mime)
+      if (!raw) {
+        this.silent = false
+        this.set('idle', { message: 'Couldn’t read any words' })
+        this.hooks.hideOverlay(1500)
+        return null
+      }
+      // Astra already writes finished text; only your dictionary replacements are applied.
+      const text = basicCleanup(raw, settings.spokenLanguage, settings.replacements)
+      const entry: HistoryEntry = { ...base, rawText: raw, text, processingMs: Date.now() - t0 }
+      if (settings.autoPaste && text && !this.hooks.isAppFocused()) {
+        entry.pasted = await pasteText(text, { restoreClipboard: settings.restoreClipboard, pressEnter: settings.pressEnterAfterPaste })
+      }
+      addHistory(entry)
+      this.hooks.onEntry(entry)
+      this.set('done', { text })
+      this.hooks.hideOverlay(1200)
+      void this.sendWebhook(entry)
+      return entry
+    } catch (e) {
+      const entry: HistoryEntry = { ...base, error: (e as Error).message, processingMs: Date.now() - t0 }
+      addHistory(entry)
+      this.hooks.onEntry(entry)
+      this.set('error', { message: entry.error })
+      this.hooks.hideOverlay(4000)
+      return entry
+    } finally {
+      rmSync(path, { force: true })
+      this.silent = false
+      setTimeout(() => this.state === 'done' && this.set('idle'), 1500)
+    }
+  }
+
   recorderFailed(message: string): void {
     this.clearTimers()
     setCancelKey(false, () => {})
-    this.set('error', { message: `Microphone error: ${message}` })
+    this.set('error', { message: `${this.silent ? 'Camera' : 'Microphone'} error: ${message}` })
+    this.silent = false
     this.hooks.hideOverlay(3000)
   }
 

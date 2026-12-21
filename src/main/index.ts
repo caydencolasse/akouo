@@ -10,7 +10,7 @@ import { Dictation } from './dictation'
 import { startLog } from './log'
 import { exportSummary, makeSummary, summaryState } from './summary'
 import type { ExportFormat } from '@shared/summary'
-import { applyHotkeys, hotkeyStatus, onHotkeyStatus, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
+import { applyHotkeys, silentShortcutOk, hotkeyStatus, onHotkeyStatus, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
 import { cancelDownload, deleteModel, downloadModel, listModels, migrateModelFiles } from './models'
 import {
   dataDir,
@@ -120,6 +120,7 @@ const dictation = new Dictation({
     hideTimer = setTimeout(() => overlay?.hide(), delay)
   },
   sendToRecorder: (channel, payload) => overlay?.webContents.send(channel, payload),
+  prepareCamera,
   isAppFocused: () => !!mainWindow?.isFocused(),
   onEntry: (entry: HistoryEntry) => broadcast('history:added', entry)
 })
@@ -127,9 +128,18 @@ const dictation = new Dictation({
 function registerHotkeys(settings: Settings) {
   return applyHotkeys(settings, {
     onToggle: () => dictation.toggle(),
-    onPushStart: () => dictation.start(),
-    onPushEnd: () => dictation.stop()
+    // While silent dictation is on, pressing the hold key once stops it.
+    onPushStart: () => (dictation.isSilent ? dictation.stop() : dictation.start()),
+    onPushEnd: () => !dictation.isSilent && dictation.stop(),
+    onPushCancel: () => !dictation.isSilent && dictation.cancel(),
+    onSilent: () => dictation.toggleSilent()
   })
+}
+
+async function prepareCamera(): Promise<boolean> {
+  if (process.platform !== 'darwin') return true
+  if (systemPreferences.getMediaAccessStatus('camera') === 'granted') return true
+  return systemPreferences.askForMediaAccess('camera').catch(() => false)
 }
 
 // ---------- Tray ----------
@@ -224,6 +234,11 @@ function registerIpc() {
     else registerHotkeys(getSettings())
   })
   ipcMain.handle('dictation:toggle', () => dictation.toggle())
+  ipcMain.handle('dictation:toggleSilent', () => dictation.toggleSilent())
+  ipcMain.handle('recorder:video', (_e, video: Uint8Array, mime: string, durationMs: number) =>
+    dictation.handleVideo(Buffer.from(video), mime, durationMs)
+  )
+  ipcMain.handle('app:silentShortcutOk', () => silentShortcutOk())
   ipcMain.handle('dictation:cancel', () => dictation.cancel())
   ipcMain.handle('dictation:state', () => dictation.current)
 
@@ -272,9 +287,9 @@ function registerIpc() {
   ipcMain.handle('app:openExternal', (_e, url: string) => {
     if (/^https?:\/\//.test(url)) void shell.openExternal(url)
   })
-  ipcMain.handle('app:openPrivacySettings', (_e, pane: 'microphone' | 'accessibility') => {
+  ipcMain.handle('app:openPrivacySettings', (_e, pane: 'microphone' | 'accessibility' | 'camera') => {
     if (process.platform === 'darwin') {
-      const id = pane === 'microphone' ? 'Privacy_Microphone' : 'Privacy_Accessibility'
+      const id = { microphone: 'Privacy_Microphone', camera: 'Privacy_Camera', accessibility: 'Privacy_Accessibility' }[pane]
       void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${id}`)
     } else if (process.platform === 'win32' && pane === 'microphone') {
       void shell.openExternal('ms-settings:privacy-microphone')
@@ -282,6 +297,7 @@ function registerIpc() {
   })
   ipcMain.handle('app:permissions', () => ({
     microphone: process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('microphone') : 'granted',
+    camera: process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('camera') : 'granted',
     accessibility: process.platform === 'darwin' ? systemPreferences.isTrustedAccessibilityClient(false) : true
   }))
   ipcMain.handle('app:requestAccessibility', () =>

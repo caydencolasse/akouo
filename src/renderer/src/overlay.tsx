@@ -3,7 +3,7 @@ import '@fontsource-variable/inter'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { StatusEvent } from '@shared/types'
-import { Recorder, chime } from './recorder'
+import { Recorder, VideoRecorder, chime } from './recorder'
 import './overlay.css'
 
 const BARS = 15
@@ -12,6 +12,9 @@ function Overlay() {
   const [status, setStatus] = useState<StatusEvent>({ state: 'idle' })
   const [levels, setLevels] = useState<number[]>(Array(BARS).fill(0.08))
   const recorder = useRef(new Recorder())
+  const camera = useRef(new VideoRecorder())
+  const preview = useRef<HTMLVideoElement>(null)
+  const [watching, setWatching] = useState(false)
   const sounds = useRef(true)
   const raf = useRef(0)
 
@@ -40,18 +43,48 @@ function Overlay() {
         const { wav, durationMs, level } = await recorder.current.stop()
         await api.recorder.submit(wav, durationMs, level)
       }),
+      api.recorder.onStartVideo(async ({ cameraId, playSounds }) => {
+        sounds.current = playSounds
+        try {
+          const stream = await camera.current.start(cameraId)
+          setWatching(true)
+          if (preview.current) preview.current.srcObject = stream
+          if (playSounds) chime('start')
+        } catch (e) {
+          setWatching(false)
+          await api.recorder.fail((e as Error).message)
+        }
+      }),
+      api.recorder.onStopVideo(async () => {
+        if (sounds.current) chime('stop')
+        setWatching(false)
+        const { video, mime, durationMs } = await camera.current.stop()
+        await api.recorder.submitVideo(video, mime, durationMs)
+      }),
       api.recorder.onCancel(async () => {
         cancelAnimationFrame(raf.current)
         await recorder.current.cancel()
+        camera.current.cancel()
+        setWatching(false)
       })
     ]
     return () => offs.forEach((off) => off())
   }, [])
 
   const { state } = status
+  // Keeps the preview attached when the pill re-renders.
+  useEffect(() => {
+    if (preview.current && camera.current.stream && preview.current.srcObject !== camera.current.stream) preview.current.srcObject = camera.current.stream
+  })
   return (
-    <div className={`pill pill-${state}`}>
-      {state === 'recording' && (
+    <div className={`pill pill-${state}${status.silent ? ' pill-silent' : ''}`}>
+      {state === 'recording' && status.silent && (
+        <div className="silent">
+          <video ref={preview} className={`cam ${watching ? 'on' : ''}`} autoPlay muted playsInline />
+          <span className="label">Silent · reading lips</span>
+        </div>
+      )}
+      {state === 'recording' && !status.silent && (
         <div className="bars">
           {levels.map((l, i) => (
             <span key={i} style={{ height: `${Math.round(6 + l * 26)}px` }} />

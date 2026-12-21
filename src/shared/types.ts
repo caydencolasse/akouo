@@ -4,7 +4,7 @@ import type { AiProviderId, SttProviderId } from './providers'
 // API keys are stored per service; speech and AI share a key when they use the same company.
 export type KeyName = AiProviderId | 'stt-custom'
 
-export type TranscriptionEngine = 'local' | 'cloud'
+export type TranscriptionEngine = 'local' | 'cloud' | 'silent'
 export type CleanupMode = 'off' | 'basic' | 'ai'
 export type RecordingMode = 'push-to-talk' | 'toggle' | 'both'
 
@@ -19,7 +19,7 @@ export interface Settings {
   // Dictation
   recordingMode: RecordingMode
   toggleHotkey: string // Electron accelerator, e.g. "CommandOrControl+Shift+Space"
-  pushToTalkKey: string // key name from PUSH_TO_TALK_KEYS
+  pushToTalkKey: string // 'fn' | 'control' | 'option' | 'cmd' | 'key:<name>' (see shared/keys.ts)
   microphoneId: string // '' = system default
   spokenLanguage: string // language code or 'auto'
   translateToEnglish: boolean // the engine's built-in translation to English
@@ -34,6 +34,15 @@ export interface Settings {
   speechModel: string // model id from MODEL_CATALOG
   engineThreads: number // 0 = auto
   transcription: { provider: SttProviderId; model: string; baseUrl: string }
+
+  // Silent dictation: reads your lips from the camera with GPT-6.3 Astra (OpenAI).
+  silent: {
+    enabled: boolean
+    hotkey: string // start/stop shortcut for silent dictation
+    cameraId: string // '' = default camera
+    voiceCommand: boolean // saying "silent dictation" switches it on
+    model: string
+  }
 
   // Cleanup
   cleanupMode: CleanupMode
@@ -103,6 +112,7 @@ export interface ModelState extends ModelInfo {
 export type DictationState = 'idle' | 'recording' | 'transcribing' | 'cleaning' | 'done' | 'error'
 
 export interface StatusEvent {
+  silent?: boolean // silent (lip-reading) dictation
   state: DictationState
   message?: string
   text?: string
@@ -136,23 +146,3 @@ export interface AppleModelStatus {
   available: boolean
   reason: string // why not, in plain words
 }
-
-// Keys you can hold for push-to-talk (names map to uiohook key codes in the main process).
-export const PUSH_TO_TALK_KEYS = [
-  'RightAlt',
-  'RightCtrl',
-  'RightShift',
-  'RightMeta',
-  'LeftAlt',
-  'CapsLock',
-  'F13',
-  'F14',
-  'F15',
-  'F16',
-  'F17',
-  'F18',
-  'F19',
-  'F8',
-  'F9',
-  'F10'
-] as const

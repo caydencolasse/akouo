@@ -1,4 +1,5 @@
 import type { Settings } from './types'
+import { migratePushKey } from './keys'
 
 export const DEFAULT_SETTINGS: Settings = {
   uiLanguage: 'en',
@@ -9,7 +10,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
   recordingMode: 'both',
   toggleHotkey: 'CommandOrControl+Shift+Space',
-  pushToTalkKey: 'RightAlt',
+  pushToTalkKey: 'option',
   microphoneId: '',
   spokenLanguage: 'auto',
   translateToEnglish: false,
@@ -23,6 +24,8 @@ export const DEFAULT_SETTINGS: Settings = {
   speechModel: 'base',
   engineThreads: 0,
   transcription: { provider: 'openai', model: 'gpt-transcribe', baseUrl: '' },
+
+  silent: { enabled: true, hotkey: 'Alt+Shift+Space', cameraId: '', voiceCommand: true, model: 'gpt-6.3-astra' },
 
   cleanupMode: 'basic',
   ai: { provider: typeof process !== 'undefined' && process.platform === 'darwin' ? 'apple' : 'local', models: {}, baseUrls: {}, customPrompt: '' },
@@ -70,6 +73,7 @@ export function withDefaults(stored: Partial<Settings> | undefined): Settings {
     legacy.theme = 'light'
     legacy.designVersion = 2
   }
+  if (typeof legacy.pushToTalkKey === 'string') legacy.pushToTalkKey = migratePushKey(legacy.pushToTalkKey)
   const { openaiTranscription: _old, ...rest } = legacy
   return {
     ...DEFAULT_SETTINGS,
@@ -78,6 +82,7 @@ export function withDefaults(stored: Partial<Settings> | undefined): Settings {
     ai: { ...ai, models: { ...ai.models }, baseUrls: { ...ai.baseUrls } },
     savedKeys: {},
     webhook: { ...DEFAULT_SETTINGS.webhook, ...(s.webhook ?? {}) },
+    silent: { ...DEFAULT_SETTINGS.silent, ...(s.silent ?? {}) },
     vocabulary: s.vocabulary ?? [],
     replacements: s.replacements ?? []
   }

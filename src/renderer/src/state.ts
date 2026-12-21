@@ -1,3 +1,4 @@
+import { holdKeyLabel } from '@shared/keys'
 import { createContext, useContext } from 'react'
 import type { Settings } from '@shared/types'
 
@@ -13,28 +14,16 @@ export const AppContext = createContext<AppCtx>(null as never)
 export const useApp = () => useContext(AppContext)
 
 export function shortcutLabel(accel: string, platform: string): string {
-  return accel
-    .replace('CommandOrControl', platform === 'darwin' ? '⌘' : 'Ctrl')
-    .replace('Command', '⌘')
-    .replace('Control', 'Ctrl')
-    .replace('Option', '⌥')
-    .replace('Alt', platform === 'darwin' ? '⌥' : 'Alt')
-    .replace('Shift', platform === 'darwin' ? '⇧' : 'Shift')
-    .split('+')
-    .join(platform === 'darwin' ? '' : '+')
+  const mac = platform === 'darwin'
+  const names: Record<string, string> = mac
+    ? { CommandOrControl: '⌘', CmdOrCtrl: '⌘', Command: '⌘', Cmd: '⌘', Control: '⌃', Ctrl: '⌃', Alt: '⌥', Option: '⌥', Shift: '⇧', Space: 'Space' }
+    : { CommandOrControl: 'Ctrl', CmdOrCtrl: 'Ctrl', Control: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Super: 'Win' }
+  const parts = accel.split('+').filter(Boolean).map((p) => names[p] ?? p)
+  return parts.join(mac ? '' : '+')
 }
 
 export function keyLabel(key: string, platform: string): string {
-  const mac = platform === 'darwin'
-  const map: Record<string, string> = {
-    RightAlt: mac ? 'Right ⌥ Option' : 'Right Alt',
-    LeftAlt: mac ? 'Left ⌥ Option' : 'Left Alt',
-    RightCtrl: 'Right Ctrl',
-    RightShift: 'Right Shift',
-    RightMeta: mac ? 'Right ⌘ Command' : 'Right Windows key',
-    CapsLock: 'Caps Lock'
-  }
-  return map[key] ?? key
+  return holdKeyLabel(key, platform === 'darwin')
 }
 
 export function timeAgo(ts: number, locale: string): string {

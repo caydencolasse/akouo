@@ -22,3 +22,7 @@ body { font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 
 .label { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .label.small { font-size: 12px; opacity: 0.9; white-space: normal; text-align: center; line-height: 1.25; }
 @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+.silent { display: flex; align-items: center; gap: 10px; }
+.cam { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; transform: scaleX(-1); background: #222; border: 1.5px solid rgb(255 255 255 / 0.5); opacity: 0.4; }
+.cam.on { opacity: 1; }
+.pill-silent.pill-recording { padding-left: 6px; }

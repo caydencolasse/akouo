@@ -92,3 +92,62 @@ export function chime(kind: 'start' | 'stop') {
   osc.stop(ctx.currentTime + 0.18)
   osc.onended = () => void ctx.close()
 }
+
+// Records the camera for silent dictation. Only video is kept; the microphone is never opened.
+export class VideoRecorder {
+  stream: MediaStream | null = null
+  private rec: MediaRecorder | null = null
+  private parts: Blob[] = []
+  private startedAt = 0
+  mime = ''
+
+  async start(cameraId: string): Promise<MediaStream> {
+    this.parts = []
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        deviceId: cameraId ? { exact: cameraId } : undefined,
+        width: { ideal: 960 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 30 },
+        facingMode: 'user'
+      }
+    })
+    // MP4 where the system can make it (Macs), WebM elsewhere.
+    const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+    this.mime = types.find((t) => MediaRecorder.isTypeSupported(t)) ?? ''
+    this.rec = new MediaRecorder(this.stream, { mimeType: this.mime || undefined, videoBitsPerSecond: 2_500_000 })
+    this.mime = this.rec.mimeType || this.mime || 'video/webm'
+    this.rec.ondataavailable = (e) => e.data.size && this.parts.push(e.data)
+    this.rec.start(500)
+    this.startedAt = performance.now()
+    return this.stream
+  }
+
+  async stop(): Promise<{ video: Uint8Array; mime: string; durationMs: number }> {
+    const durationMs = performance.now() - this.startedAt
+    const rec = this.rec
+    if (rec && rec.state !== 'inactive') {
+      await new Promise<void>((resolve) => {
+        rec.onstop = () => resolve()
+        rec.stop()
+      })
+    }
+    this.teardown()
+    const blob = new Blob(this.parts, { type: this.mime })
+    this.parts = []
+    return { video: new Uint8Array(await blob.arrayBuffer()), mime: this.mime.split(';')[0], durationMs }
+  }
+
+  cancel(): void {
+    if (this.rec && this.rec.state !== 'inactive') this.rec.stop()
+    this.teardown()
+    this.parts = []
+  }
+
+  private teardown() {
+    this.stream?.getTracks().forEach((t) => t.stop()) // turns the camera light off right away
+    this.stream = null
+    this.rec = null
+  }
+}

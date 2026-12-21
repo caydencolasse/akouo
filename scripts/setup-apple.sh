@@ -6,5 +6,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if [ "$(uname)" != "Darwin" ]; then echo "Apple Intelligence is only available on a Mac; skipping."; exit 0; fi
 if ! command -v swiftc >/dev/null; then echo "Install Xcode (or run: xcode-select --install), then try again."; exit 1; fi
 mkdir -p "$ROOT/bin"
-swiftc -O -parse-as-library "$ROOT/native/apple-ai/main.swift" -o "$ROOT/bin/akouo-apple-ai"
-echo "✓ Apple Intelligence helper ready: $("$ROOT/bin/akouo-apple-ai" --status)"
+if swiftc -O -parse-as-library "$ROOT/native/apple-ai/main.swift" -o "$ROOT/bin/akouo-apple-ai"; then
+  echo "✓ Apple Intelligence helper ready: $("$ROOT/bin/akouo-apple-ai" --status)"
+else
+  echo "Apple Intelligence helper needs macOS 26 and Xcode 26; skipping it."
+fi
+
+# The fn (🌐) key helper for hold-to-talk. Works on any recent macOS.
+swiftc -O "$ROOT/native/fn-key/main.swift" -o "$ROOT/bin/akouo-keys" && echo "✓ fn key helper ready"

@@ -59,6 +59,7 @@ const api = {
   dictation: {
     toggle: (): Promise<void> => ipcRenderer.invoke('dictation:toggle'),
     pauseHotkeys: (paused: boolean): Promise<void> => ipcRenderer.invoke('hotkeys:pause', paused),
+    toggleSilent: (): Promise<void> => ipcRenderer.invoke('dictation:toggleSilent'),
     cancel: (): Promise<void> => ipcRenderer.invoke('dictation:cancel'),
     state: (): Promise<DictationState> => ipcRenderer.invoke('dictation:state'),
     onStatus: (cb: (e: StatusEvent) => void) => on('status', cb)
@@ -67,6 +68,10 @@ const api = {
     onStart: (cb: (o: { microphoneId: string; playSounds: boolean }) => void) => on('recorder:start', cb),
     onStop: (cb: () => void) => on('recorder:stop', cb),
     onCancel: (cb: () => void) => on('recorder:cancel', cb),
+    onStartVideo: (cb: (o: { cameraId: string; playSounds: boolean }) => void) => on('recorder:startVideo', cb),
+    onStopVideo: (cb: () => void) => on('recorder:stopVideo', cb),
+    submitVideo: (video: Uint8Array, mime: string, durationMs: number): Promise<HistoryEntry | null> =>
+      ipcRenderer.invoke('recorder:video', video, mime, durationMs),
     submit: (wav: Uint8Array, durationMs: number, level: number): Promise<HistoryEntry | null> =>
       ipcRenderer.invoke('recorder:audio', wav, durationMs, level),
     fail: (message: string): Promise<void> => ipcRenderer.invoke('recorder:error', message)
@@ -82,10 +87,11 @@ const api = {
     pickFile: (title: string): Promise<string | null> => ipcRenderer.invoke('app:pickFile', title),
     openDataFolder: (): Promise<string> => ipcRenderer.invoke('app:openDataFolder'),
     openExternal: (url: string): Promise<void> => ipcRenderer.invoke('app:openExternal', url),
-    openPrivacySettings: (pane: 'microphone' | 'accessibility'): Promise<void> =>
+    openPrivacySettings: (pane: 'microphone' | 'accessibility' | 'camera'): Promise<void> =>
       ipcRenderer.invoke('app:openPrivacySettings', pane),
-    permissions: (): Promise<{ microphone: string; accessibility: boolean }> => ipcRenderer.invoke('app:permissions'),
+    permissions: (): Promise<{ microphone: string; camera: string; accessibility: boolean }> => ipcRenderer.invoke('app:permissions'),
     requestAccessibility: (): Promise<boolean> => ipcRenderer.invoke('app:requestAccessibility'),
+    silentShortcutOk: (): Promise<boolean> => ipcRenderer.invoke('app:silentShortcutOk'),
     platform: process.platform
   }
 }

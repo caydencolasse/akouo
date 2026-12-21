@@ -329,3 +329,15 @@ select {
 .summary-body li { margin: 0 0 4px; }
 .export-row { border-top: 1px solid var(--line); padding-top: 12px; }
 .export-row .btn { gap: 4px; font-variant-numeric: tabular-nums; }
+
+/* Hold-to-talk key choices */
+.key-picker { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.key-choice { min-height: 34px; padding: 0 14px; border-radius: var(--pill); border: 1px solid var(--text-3); background: var(--surface); color: var(--text); font: 500 13px var(--font-brand); cursor: pointer; white-space: nowrap; }
+.key-choice:hover { border-color: var(--text-2); }
+.key-choice.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.key-choice.listening { background: var(--surface); color: var(--text); border-color: var(--text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 12%, transparent); }
+.shortcut-field { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.shortcut.listening { box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 12%, transparent); }
+.field-hint { font-size: 12px; color: var(--text-2); }
+.link { background: none; border: 0; padding: 0; color: var(--text); font: inherit; text-decoration: underline; cursor: pointer; }
+@container (max-width: 520px) { .key-picker { justify-content: flex-start; } .shortcut-field { align-items: flex-start; } }

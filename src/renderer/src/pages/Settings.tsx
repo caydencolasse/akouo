@@ -1,14 +1,17 @@
-import { useEffect, useState, type KeyboardEvent } from 'react'
-import { PUSH_TO_TALK_KEYS, type CleanupMode, type RecordingMode } from '@shared/types'
+import { useEffect, useState } from 'react'
+import type { CleanupMode, RecordingMode } from '@shared/types'
 import { SPOKEN_LANGUAGES, UI_LANGUAGES } from '@shared/languages'
 import { useT } from '../i18n'
-import { keyLabel, shortcutLabel, useApp } from '../state'
+import { useApp } from '../state'
+import { HoldKeyPicker, ShortcutInput } from '../components/KeyInputs'
 import { Card, Notice, PageHeader, Row, Select, Toggle } from '../components/ui'
 
 export function SettingsPage() {
   const t = useT()
-  const { settings: s, update } = useApp()
+  const { settings: s, update, go } = useApp()
   const [mics, setMics] = useState<MediaDeviceInfo[]>([])
+  const [cams, setCams] = useState<MediaDeviceInfo[]>([])
+  const [silentOk, setSilentOk] = useState(true)
   const [pushAvailable, setPushAvailable] = useState(true)
   const [shortcutError, setShortcutError] = useState(false)
   const platform = window.akouo.app.platform
@@ -18,13 +21,26 @@ export function SettingsPage() {
     // Labels are only available after microphone permission was granted once.
     navigator.mediaDevices
       .enumerateDevices()
-      .then((d) => setMics(d.filter((x) => x.kind === 'audioinput' && x.deviceId !== 'default')))
+      .then((d) => {
+        setMics(d.filter((x) => x.kind === 'audioinput' && x.deviceId !== 'default'))
+        setCams(d.filter((x) => x.kind === 'videoinput'))
+      })
       .catch(() => {})
   }, [])
 
   const setShortcut = async (accel: string) => {
     const res = await update({ toggleHotkey: accel })
-    setShortcutError(!!res && !res.toggleOk)
+    const ok = !!res && res.toggleOk
+    setShortcutError(!ok)
+    return ok
+  }
+  const setSilent = (patch: Partial<typeof s.silent>) => update({ silent: { ...s.silent, ...patch } })
+  const setSilentShortcut = async (hotkey: string) => {
+    if (hotkey === s.toggleHotkey) return false
+    await setSilent({ hotkey })
+    const ok = await window.akouo.app.silentShortcutOk()
+    setSilentOk(ok)
+    return ok
   }
 
   const outputOptions = [
@@ -76,12 +92,11 @@ export function SettingsPage() {
         </Row>
         {s.recordingMode !== 'toggle' && (
           <Row label={t('set.pushKey')} hint={pushAvailable ? undefined : t('set.pushUnavailable')}>
-            <Select
-              value={s.pushToTalkKey}
-              options={PUSH_TO_TALK_KEYS.map((k) => ({ value: k, label: keyLabel(k, platform) }))}
-              onChange={(pushToTalkKey) => update({ pushToTalkKey })}
-            />
+            <HoldKeyPicker value={s.pushToTalkKey} onChange={(pushToTalkKey) => update({ pushToTalkKey })} />
           </Row>
+        )}
+        {s.recordingMode !== 'toggle' && s.pushToTalkKey === 'fn' && platform === 'darwin' && (
+          <Notice kind="info">{t('set.fnHint')}</Notice>
         )}
         {s.recordingMode !== 'push-to-talk' && (
           <Row label={t('set.toggleKey')}>
@@ -105,6 +120,43 @@ export function SettingsPage() {
         <Row label={t('set.translate')}>
           <Toggle checked={s.translateToEnglish} onChange={(translateToEnglish) => update({ translateToEnglish })} />
         </Row>
+      </Card>
+
+      <Card title={t('silent.title')} help={t('silent.help')}>
+        <Row label={t('silent.enable')}>
+          <Toggle checked={s.silent.enabled} onChange={(enabled) => setSilent({ enabled })} />
+        </Row>
+        {s.silent.enabled && (
+          <>
+            <Row label={t('silent.shortcut')}>
+              <ShortcutInput value={s.silent.hotkey} onChange={setSilentShortcut} />
+            </Row>
+            {!silentOk && <Notice kind="warn">{t('set.shortcutFailed')}</Notice>}
+            <Row label={t('silent.voice')} hint={t('silent.voiceHint')}>
+              <Toggle checked={s.silent.voiceCommand} onChange={(voiceCommand) => setSilent({ voiceCommand })} />
+            </Row>
+            <Row label={t('silent.camera')}>
+              <Select
+                value={s.silent.cameraId}
+                options={[{ value: '', label: t('silent.cameraDefault') }, ...cams.map((c, i) => ({ value: c.deviceId, label: c.label || `Camera ${i + 1}` }))]}
+                onChange={(cameraId) => setSilent({ cameraId })}
+              />
+            </Row>
+            {!s.savedKeys.openai && (
+              <Notice kind="warn">
+                {t('silent.needsKey')}{' '}
+                <button className="link" onClick={() => go('connections')}>
+                  {t('silent.openConnections')}
+                </button>
+              </Notice>
+            )}
+            <div className="button-row">
+              <button className="btn ghost" onClick={() => window.akouo.dictation.toggleSilent()}>
+                {t('silent.try')}
+              </button>
+            </div>
+          </>
+        )}
       </Card>
 
       <Card title={t('set.cleanup')}>
@@ -157,43 +209,3 @@ export function SettingsPage() {
 }
 
 // Click, then press the key combination you want.
-function ShortcutInput({ value, onChange }: { value: string; onChange: (accel: string) => void }) {
-  const t = useT()
-  const [listening, setListeningState] = useState(false)
-  const platform = window.akouo.app.platform
-  // While choosing a new shortcut, the current one is switched off so it can't swallow the keys.
-  const setListening = (on: boolean) => {
-    setListeningState(on)
-    void window.akouo.dictation.pauseHotkeys(on)
-  }
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    e.preventDefault()
-    if (e.key === 'Escape') return setListening(false)
-    const mods: string[] = []
-    if (e.metaKey || e.ctrlKey) mods.push('CommandOrControl')
-    if (e.altKey) mods.push('Alt')
-    if (e.shiftKey) mods.push('Shift')
-    const key = normalizeKey(e.code, e.key)
-    if (!key) return // only modifiers so far
-    if (!mods.length && !/^F\d+$/.test(key)) return // require a modifier unless it's a function key
-    setListening(false)
-    onChange([...mods, key].join('+'))
-  }
-
-  return (
-    <button className={`shortcut ${listening ? 'listening' : ''}`} onClick={() => setListening(true)} onKeyDown={listening ? onKeyDown : undefined} onBlur={() => setListening(false)}>
-      {listening ? t('set.recordShortcut') : shortcutLabel(value, platform)}
-    </button>
-  )
-}
-
-function normalizeKey(code: string, key: string): string | null {
-  if (/^(Meta|Control|Alt|Shift)/.test(code)) return null
-  if (code === 'Space') return 'Space'
-  if (/^Key[A-Z]$/.test(code)) return code.slice(3)
-  if (/^Digit\d$/.test(code)) return code.slice(5)
-  if (/^F\d+$/.test(code)) return code
-  const map: Record<string, string> = { Period: '.', Comma: ',', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Backquote: '`', Minus: '-', Equal: '=' }
-  return map[code] ?? (key.length === 1 ? key.toUpperCase() : null)
-}
