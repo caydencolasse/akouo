@@ -129,43 +129,38 @@ function HistoryItem({ entry, onDelete, onRecleanup }: { entry: HistoryEntry; on
 
   return (
     <article className={`entry card ${entry.error ? 'entry-error' : ''}`}>
-      <div className="entry-meta muted small">
-        <span>{time}</span>
-        {entry.language && entry.language !== 'auto' && <span className="chip">{languageName(entry.language)}</span>}
-        {!entry.error && <span>{t('history.words', { n: countWords(entry.text) })}</span>}
-        <span>{(entry.durationMs / 1000).toFixed(1)}s</span>
-        {entry.pasted && <span className="chip ok">{t('history.pasted')}</span>}
+      <div className="entry-head">
+        <div className="entry-meta small">
+          <span>{time}</span>
+          {entry.language && entry.language !== 'auto' && <span className="chip">{languageName(entry.language)}</span>}
+          {!entry.error && <span>{t('history.words', { n: countWords(entry.text) })}</span>}
+          <span>{(entry.durationMs / 1000).toFixed(1)}s</span>
+          {entry.pasted && <span className="chip ok">{t('history.pasted')}</span>}
+        </div>
+        <div className="entry-actions">
+          {!entry.error && (
+            <>
+              <button className="btn ghost small" onClick={copy} aria-label={t('history.copy')}>
+                <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? t('history.copied') : t('history.copy')}
+              </button>
+              {entry.rawText && entry.rawText !== entry.text && (
+                <button className="btn ghost small" onClick={() => setShowRaw(!showRaw)}>
+                  {showRaw ? t('history.hideRaw') : t('history.showRaw')}
+                </button>
+              )}
+              <button className="btn ghost small" onClick={onRecleanup} aria-label={t('history.recleanup')} title={t('history.recleanup')}>
+                <Icon name="refresh" size={14} />
+              </button>
+            </>
+          )}
+          <button className="btn ghost small danger" onClick={onDelete} aria-label={t('history.delete')} title={t('history.delete')}>
+            <Icon name="trash" size={14} />
+          </button>
+        </div>
       </div>
       <p className="entry-text">{entry.error ?? entry.text}</p>
       {entry.note && <p className="entry-note small">{entry.note}</p>}
-      {showRaw && entry.rawText && <p className="entry-raw muted">{entry.rawText}</p>}
-      {!entry.error && (
-        <div className="entry-actions">
-          <button className="btn ghost small" onClick={copy}>
-            <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? t('history.copied') : t('history.copy')}
-          </button>
-          {entry.rawText && entry.rawText !== entry.text && (
-            <button className="btn ghost small" onClick={() => setShowRaw(!showRaw)}>
-              {showRaw ? t('history.hideRaw') : t('history.showRaw')}
-            </button>
-          )}
-          <button className="btn ghost small" onClick={onRecleanup}>
-            <Icon name="refresh" size={14} /> {t('history.recleanup')}
-          </button>
-          <span className="grow" />
-          <button className="btn ghost small danger" onClick={onDelete}>
-            <Icon name="trash" size={14} /> {t('history.delete')}
-          </button>
-        </div>
-      )}
-      {entry.error && (
-        <div className="entry-actions">
-          <span className="grow" />
-          <button className="btn ghost small danger" onClick={onDelete}>
-            <Icon name="trash" size={14} /> {t('history.delete')}
-          </button>
-        </div>
-      )}
+      {showRaw && entry.rawText && <p className="entry-raw">{entry.rawText}</p>}
     </article>
   )
 }

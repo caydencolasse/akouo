@@ -9,6 +9,7 @@ import { Models } from './pages/Models'
 import { Connections } from './pages/Connections'
 import { SettingsPage } from './pages/Settings'
 import { Icon } from './components/Icon'
+import { AkouoMark } from './components/AkouoMark'
 
 const NAV: { id: Page; icon: Parameters<typeof Icon>[0]['name'] }[] = [
   { id: 'home', icon: 'home' },
@@ -24,6 +25,7 @@ export function App() {
   const [page, setPage] = useState<Page>('home')
 
   useEffect(() => {
+    document.documentElement.classList.add(`platform-${window.akouo.app.platform}`)
     window.akouo.settings.get().then(setSettings)
     return window.akouo.settings.onChange(setSettings)
   }, [])
@@ -52,15 +54,10 @@ export function App() {
   return (
     <I18n.Provider value={t}>
       <AppContext.Provider value={{ settings, update, go: setPage }}>
-        <div className="ambient" aria-hidden />
         <div className="shell">
           <aside className="sidebar">
             <div className="brand">
-              <div className="logo" aria-hidden>
-                <span />
-                <span />
-                <span />
-              </div>
+              <AkouoMark height={20} />
               <div className="brand-name">akouo</div>
             </div>
             <nav>
@@ -95,9 +92,9 @@ function StatusBadge() {
     return window.akouo.dictation.onStatus(setStatus)
   }, [])
   return (
-    <div className={`status status-${status.state}`} title={status.message}>
+    <div className={`status status-${status.state}`} title={status.message ?? t(`state.${status.state}` as never)}>
       <span className="status-dot" />
-      {t(`state.${status.state}` as never)}
+      <span className="status-label">{t(`state.${status.state}` as never)}</span>
     </div>
   )
 }

@@ -5,7 +5,7 @@ export const DEFAULT_SETTINGS: Settings = {
   launchAtLogin: false,
   showOverlay: true,
   playSounds: true,
-  theme: 'dark',
+  theme: 'light',
 
   recordingMode: 'both',
   toggleHotkey: 'CommandOrControl+Shift+Space',
@@ -35,7 +35,8 @@ export const DEFAULT_SETTINGS: Settings = {
 
   keepAudio: false,
   historyLimit: 0,
-  onboarded: false
+  onboarded: false,
+  designVersion: 2
 }
 
 // Merge stored settings over defaults so new fields get sensible values after an upgrade.
@@ -63,6 +64,11 @@ export function withDefaults(stored: Partial<Settings> | undefined): Settings {
   for (const [from, to] of [['whisperModel', 'speechModel'], ['whisperBinaryPath', 'engineBinaryPath'], ['whisperThreads', 'engineThreads']]) {
     if (legacy[from] !== undefined && legacy[to] === undefined) legacy[to] = legacy[from]
     delete legacy[from]
+  }
+  // The simplified light design (version 2) starts everyone on the light theme once.
+  if (legacy.designVersion !== 2) {
+    legacy.theme = 'light'
+    legacy.designVersion = 2
   }
   const { openaiTranscription: _old, ...rest } = legacy
   return {

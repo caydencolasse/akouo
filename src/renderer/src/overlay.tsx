@@ -1,4 +1,5 @@
 import '@fontsource-variable/dm-sans'
+import '@fontsource-variable/inter'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { StatusEvent } from '@shared/types'

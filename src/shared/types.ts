@@ -58,6 +58,7 @@ export interface Settings {
   keepAudio: boolean
   historyLimit: number // 0 = unlimited
   onboarded: boolean
+  designVersion: number
 }
 
 export interface Replacement {

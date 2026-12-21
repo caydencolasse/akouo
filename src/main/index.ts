@@ -46,12 +46,12 @@ function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1080,
     height: 720,
-    minWidth: 820,
-    minHeight: 560,
+    minWidth: 640,
+    minHeight: 520,
     show: false,
     title: 'akouo',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    backgroundColor: '#101012',
+    backgroundColor: '#f9f9f9',
     icon: join(__dirname, '../../resources/icon.png'),
     webPreferences: { preload, sandbox: false, contextIsolation: true }
   })

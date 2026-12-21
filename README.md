@@ -78,7 +78,7 @@ Installers land in `dist/`. GitHub also builds the Mac installer on every push (
 
 ## Design
 
-The UI follows the connectR PRO portal so akouo feels like part of the aTitan family: a dark-first near-black canvas, borderless graphite cards, one brand-blue accent (#3A5AE0, always with white text), pill buttons, a floating glass sidebar over soft blue, coral and teal ambient light, and soft-tinted status pills. A light theme is in Settings. Type is DM Sans throughout, bundled with the app so it works offline. All colours are tokens at the top of `src/renderer/src/styles.css`.
+Simple and monochrome: a #f9f9f9 background, #1b1b1b text, #3f4142 for secondary text and #c3c3c3 for the quietest details, white cards and black pill buttons. DM Sans for the akouo name, titles and buttons; Inter for everything you read. Both fonts are bundled, so they work offline. The app icon is akouo's waveform mark on black-to-grey glass. A dark theme is in Settings. The layout adapts from small windows (the sidebar shrinks to icons) to large screens. All colours are tokens at the top of `src/renderer/src/styles.css`.
 
 ## Development
 
