@@ -24,7 +24,11 @@ mkdir -p "$BIN"
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
     # Windows (Git Bash): Visual Studio puts the program under bin/Release.
-    EXE="$(ls "$SRC/build/bin/Release/whisper-cli.exe" "$SRC/build/bin/whisper-cli.exe" 2>/dev/null | head -1)"
+    EXE=""
+    for f in "$SRC/build/bin/Release/whisper-cli.exe" "$SRC/build/bin/whisper-cli.exe"; do
+      if [ -f "$f" ]; then EXE="$f"; break; fi
+    done
+    if [ -z "$EXE" ]; then echo "whisper-cli.exe not found after the build" >&2; exit 1; fi
     cp "$EXE" "$BIN/akouo-engine.exe"
     echo "✓ akouo speech engine ready at $BIN/akouo-engine.exe" ;;
   *)
