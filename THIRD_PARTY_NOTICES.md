@@ -12,7 +12,7 @@ their licenses. These notices must ship with any copy of the app.
 | uiohook-napi | Hold-to-talk key and paste keystroke | MIT |
 | DM Sans (via Fontsource) | Typeface | SIL Open Font License 1.1 |
 
-Service names and logos shown in Connections (Claude, ChatGPT, Grok, Perplexity and others) belong
+Service and model names and logos shown in Connections (Apple Intelligence, Claude, ChatGPT, Gemini, Grok, Perplexity, Mistral, DeepSeek, Qwen, Ollama, Groq, OpenRouter and others) belong
 to their owners and only identify the service each option connects to.
 
 ## MIT License (whisper.cpp)

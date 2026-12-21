@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AI_PROVIDERS, STT_PROVIDERS, aiProvider, sttProvider, type AiProvider, type AiProviderId } from '@shared/providers'
+import { AI_PROVIDERS, OPEN_MODELS, STT_PROVIDERS, aiProvider, sttProvider, type AiProvider, type AiProviderId } from '@shared/providers'
 import type { AppleModelStatus, KeyName, TestResult } from '@shared/types'
 import { DEFAULT_CLEANUP_PROMPT } from '@shared/text'
 import { useT } from '../i18n'
@@ -214,6 +214,17 @@ function ProviderPanel({ p }: { p: AiProvider }) {
             <button className="btn ghost small" onClick={() => setUrl('http://localhost:1234/v1')}>
               LM Studio
             </button>
+          </div>
+          <div className="model-picks" role="group" aria-label={t('conn.popularModels')}>
+            {OPEN_MODELS.map((m) => (
+              <button key={m.id} className={`model-pick ${model === m.id ? 'on' : ''}`} onClick={() => setModel(m.id)} aria-pressed={model === m.id}>
+                <ProviderLogo id={m.logo ?? m.id} name={m.name} size="sm" />
+                <span>
+                  <span className="model-pick-name">{m.name}</span>
+                  <span className="muted small">{m.maker}</span>
+                </span>
+              </button>
+            ))}
           </div>
           <p className="muted small">{t('conn.localModelsHelp')}</p>
         </>

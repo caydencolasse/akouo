@@ -7,7 +7,7 @@ akouo is aTitan's private voice dictation app. By default nothing leaves your co
 - **Dictate anywhere.** Hold **Right Alt / Right Option** to talk, or press **Ctrl/⌘ + Shift + Space** to start and stop hands-free. **Esc** cancels.
 - **99 languages.** Auto-detects what you're speaking, or pin a language. Optionally translate into English (offline) or into any language (with AI cleanup).
 - **Clean text, not raw transcripts.** Fillers ("um", "euh", "えーと"…) are removed, spacing and capitals fixed. Say "new line" or "new paragraph". Turn on AI cleanup to fix grammar, drop false starts and format lists.
-- **Your choice of AI.** Apple Intelligence on your Mac, open-source models on your own computer (Qwen, Llama, Gemma, Mistral, DeepSeek via Ollama or LM Studio), or Claude, ChatGPT, Gemini, Grok, Groq and OpenRouter with your own API key. Keys are stored in your system keychain.
+- **Your choice of AI.** Apple Intelligence on your Mac, open-source models on your own computer (Qwen, Llama, Gemma, Mistral, DeepSeek via Ollama or LM Studio), or Claude, ChatGPT, Gemini, Grok, Perplexity, Mistral, DeepSeek, Groq and OpenRouter with your own API key. Keys are stored in your system keychain.
 - **Transcription history.** Search, filter by language, copy, re-clean, see the original, export to Markdown, CSV or JSON.
 - **Dictionary.** Custom vocabulary (names, brands, jargon) and replacements ("my email" → `you@company.com`).
 - **Connections.** Use cloud speech-to-text (OpenAI or Groq with your key, or your own server) instead of the on-device engine, pick your AI model, and send every transcription to a webhook (Zapier, Make, n8n).

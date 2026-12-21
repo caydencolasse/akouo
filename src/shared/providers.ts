@@ -8,6 +8,8 @@ export type AiProviderId =
   | 'gemini'
   | 'xai'
   | 'perplexity'
+  | 'mistral'
+  | 'deepseek'
   | 'groq'
   | 'openrouter'
   | 'custom'
@@ -53,7 +55,7 @@ export const AI_PROVIDERS: AiProvider[] = [
     editableUrl: true,
     needsKey: false,
     defaultModel: 'qwen3',
-    suggestedModels: ['qwen3', 'llama3.2', 'gemma3', 'mistral', 'deepseek-r1'],
+    suggestedModels: ['qwen3', 'deepseek-r1', 'mistral', 'llama3.2', 'gemma3'],
     onDevice: true
   },
   {
@@ -127,6 +129,34 @@ export const AI_PROVIDERS: AiProvider[] = [
     onDevice: false
   },
   {
+    id: 'mistral',
+    name: 'Mistral',
+    maker: 'Mistral AI',
+    blurb: 'Mistral’s models with your own Mistral API key.',
+    api: 'openai',
+    baseUrl: 'https://api.mistral.ai/v1',
+    editableUrl: false,
+    needsKey: true,
+    keyUrl: 'https://console.mistral.ai/api-keys',
+    defaultModel: 'mistral-small-latest',
+    suggestedModels: ['mistral-small-latest', 'mistral-medium-latest', 'mistral-large-latest'],
+    onDevice: false
+  },
+  {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    maker: 'DeepSeek',
+    blurb: 'DeepSeek’s models with your own DeepSeek API key.',
+    api: 'openai',
+    baseUrl: 'https://api.deepseek.com/v1',
+    editableUrl: false,
+    needsKey: true,
+    keyUrl: 'https://platform.deepseek.com/api_keys',
+    defaultModel: 'deepseek-chat',
+    suggestedModels: ['deepseek-chat', 'deepseek-reasoner'],
+    onDevice: false
+  },
+  {
     id: 'groq',
     name: 'Groq',
     maker: 'Groq',
@@ -195,3 +225,12 @@ export const STT_PROVIDERS: SttProvider[] = [
 export function sttProvider(id: string): SttProvider {
   return STT_PROVIDERS.find((p) => p.id === id) ?? STT_PROVIDERS[0]
 }
+
+// One-click picks for open-source models run with Ollama (names are Ollama model names).
+export const OPEN_MODELS: { id: string; name: string; maker: string; logo?: 'qwen' | 'deepseek' | 'mistral' }[] = [
+  { id: 'qwen3', name: 'Qwen', maker: 'Alibaba', logo: 'qwen' },
+  { id: 'deepseek-r1', name: 'DeepSeek', maker: 'DeepSeek', logo: 'deepseek' },
+  { id: 'mistral', name: 'Mistral', maker: 'Mistral AI', logo: 'mistral' },
+  { id: 'llama3.2', name: 'Llama', maker: 'Meta' },
+  { id: 'gemma3', name: 'Gemma', maker: 'Google' }
+]
