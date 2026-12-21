@@ -7,7 +7,7 @@ vi.mock('../src/main/apple', () => ({
   appleStatus: async () => ({ available: false, reason: 'Apple Intelligence is turned off.' })
 }))
 
-import { chat, explainHttpError, testProvider } from '../src/main/ai'
+import { chat, explainHttpError, rejectedParam, testProvider } from '../src/main/ai'
 import { withDefaults } from '../src/shared/defaults'
 
 const settings = withDefaults({})
@@ -69,6 +69,44 @@ describe('AI services', () => {
 
   it('reports why Apple Intelligence is unavailable', async () => {
     expect(await testProvider(settings, 'apple')).toMatchObject({ ok: false, message: 'Apple Intelligence is turned off.' })
+  })
+})
+
+describe('model settings the newest models refuse', () => {
+  it('never sends temperature to Claude or ChatGPT', async () => {
+    keys.anthropic = 'a'
+    keys.openai = 'o'
+    const fetchMock = vi.fn(async (url: string) =>
+      url.includes('anthropic') ? ok({ content: [{ type: 'text', text: 'Hi.' }] }) : ok({ choices: [{ message: { content: 'Hi.' } }] })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await chat(settings, 'anthropic', 's', 'u')
+    await chat(settings, 'openai', 's', 'u')
+    for (const call of fetchMock.mock.calls as unknown as [string, RequestInit][]) {
+      expect(JSON.parse(call[1].body as string)).not.toHaveProperty('temperature')
+    }
+  })
+
+  it('leaves temperature out and asks again when another service refuses it', async () => {
+    keys.gemini = 'g'
+    const bodies: Record<string, unknown>[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: RequestInit) => {
+      const b = JSON.parse(init.body as string)
+      bodies.push(b)
+      return 'temperature' in b
+        ? new Response(JSON.stringify({ error: { message: "Unsupported value: 'temperature' does not support 0.1 with this model." } }), { status: 400 })
+        : ok({ choices: [{ message: { content: 'Fixed.' } }] })
+    }))
+    expect(await chat(settings, 'gemini', 's', 'u')).toBe('Fixed.')
+    expect(bodies).toHaveLength(2)
+    expect(await chat(settings, 'gemini', 's', 'u')).toBe('Fixed.')
+    expect(bodies).toHaveLength(3) // remembered: no second refusal
+  })
+
+  it('recognises the refusals Claude and ChatGPT send', () => {
+    expect(rejectedParam('`temperature` is deprecated for this model.')).toBe('temperature')
+    expect(rejectedParam("Unsupported value: 'temperature' does not support 0.1 with this model. Only the default (1) value is supported.")).toBe('temperature')
+    expect(rejectedParam('invalid x-api-key')).toBeNull()
   })
 })
 
