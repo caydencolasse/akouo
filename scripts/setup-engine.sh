@@ -21,5 +21,13 @@ cmake -S "$SRC" -B "$SRC/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=O
 cmake --build "$SRC/build" --config Release -j --target whisper-cli
 
 mkdir -p "$BIN"
-cp "$SRC/build/bin/whisper-cli" "$BIN/akouo-engine"
-echo "✓ akouo speech engine ready at $BIN/akouo-engine"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    # Windows (Git Bash): Visual Studio puts the program under bin/Release.
+    EXE="$(ls "$SRC/build/bin/Release/whisper-cli.exe" "$SRC/build/bin/whisper-cli.exe" 2>/dev/null | head -1)"
+    cp "$EXE" "$BIN/akouo-engine.exe"
+    echo "✓ akouo speech engine ready at $BIN/akouo-engine.exe" ;;
+  *)
+    cp "$SRC/build/bin/whisper-cli" "$BIN/akouo-engine"
+    echo "✓ akouo speech engine ready at $BIN/akouo-engine" ;;
+esac

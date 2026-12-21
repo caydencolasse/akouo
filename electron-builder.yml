@@ -23,7 +23,8 @@ mac:
   icon: resources/icon.png
   target:
     - target: dmg
-      arch: [arm64, x64]
+      # The bundled speech engine is built on an Apple silicon Mac, so the download is for M1 and later.
+      arch: [arm64]
   # "-" signs the app for this Mac only. To share it with other people, replace with your
   # Apple "Developer ID Application" certificate name and turn on notarization.
   identity: "-"
@@ -34,10 +35,13 @@ mac:
     LSUIElement: false
 dmg:
   title: akouo
+  # A fixed name, so the website's download link always points at the newest release.
+  artifactName: akouo-mac-apple-silicon.dmg
 win:
   target: [nsis]
   icon: resources/icon.png
 nsis:
+  artifactName: akouo-windows-setup.exe
   oneClick: true
   createDesktopShortcut: always
   shortcutName: akouo

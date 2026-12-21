@@ -1,11 +1,11 @@
-# Akouo
+# akouo
 
 **Private, local, multilingual voice dictation for your desktop.** Hold a key, speak, let go, and your words are typed wherever your cursor is: email, Slack, docs, the terminal, anything.
 
 akouo is aTitan's private voice dictation app. By default nothing leaves your computer: your speech is turned into text by a model running on your own machine.
 
-- **Dictate anywhere.** Hold **Right Alt / Right Option** to talk, or press **Ctrl/⌘ + Shift + Space** to start and stop hands-free. **Esc** cancels.
-- **99 languages.** Auto-detects what you're speaking, or pin a language. Optionally translate into English (offline) or into any language (with AI cleanup).
+- **Dictate anywhere.** Hold **fn, control, option or cmd** (or any key you pick) to talk, or press **Ctrl/⌘ + Shift + Space** to start and stop hands-free. **Esc** cancels.
+- **99 languages supported.** Works best in widely spoken languages; larger speech models do better in the rest. Auto-detects what you're speaking, or pin a language. Optionally translate into English (offline) or into any language (with AI cleanup).
 - **Clean text, not raw transcripts.** Fillers ("um", "euh", "えーと"…) are removed, spacing and capitals fixed. Say "new line" or "new paragraph". Turn on AI cleanup to fix grammar, drop false starts and format lists.
 - **Your choice of AI.** Apple Intelligence on your Mac, open-source models on your own computer (Qwen, Llama, Gemma, Mistral, DeepSeek via Ollama or LM Studio), or Claude, ChatGPT, Gemini, Grok, Perplexity, Mistral, DeepSeek, Groq and OpenRouter with your own API key. Keys are stored in your system keychain.
 - **Transcription history.** Search, filter by language, copy, re-clean, see the original, export to Markdown, CSV or JSON.
@@ -14,7 +14,16 @@ akouo is aTitan's private voice dictation app. By default nothing leaves your co
 - **App in 7 languages.** English, Español, Français, Deutsch, Português, 日本語, 中文.
 - **Mac, Windows and Linux.** Light and dark mode, tray icon, floating recording pill, start/stop sounds, launch at login.
 
-## Quick start
+## Download
+
+- **Mac (Apple silicon):** [akouo-mac-apple-silicon.dmg](https://github.com/caydencolasse/akouo/releases/latest/download/akouo-mac-apple-silicon.dmg)
+- **Windows:** [akouo-windows-setup.exe](https://github.com/caydencolasse/akouo/releases/latest/download/akouo-windows-setup.exe)
+
+The installers aren't signed by Apple or Microsoft yet. On a Mac, the first time you open akouo, allow it in System Settings → Privacy & Security; on Windows, choose More info → Run anyway.
+
+Website: the landing page lives in [`site/`](site) and is deployed on Vercel.
+
+## Quick start (from source)
 
 You need [Node.js](https://nodejs.org) 22 or newer.
 
