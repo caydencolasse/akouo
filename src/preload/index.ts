@@ -35,6 +35,7 @@ const api = {
     remove: (ids: string[] | 'all'): Promise<void> => ipcRenderer.invoke('history:delete', ids),
     update: (id: string, patch: Partial<HistoryEntry>): Promise<HistoryEntry> => ipcRenderer.invoke('history:update', id, patch),
     recleanup: (id: string): Promise<HistoryEntry> => ipcRenderer.invoke('history:recleanup', id),
+    edit: (id: string, text: string): Promise<{ entry?: HistoryEntry; terms: string[] }> => ipcRenderer.invoke('history:edit', id, text),
     stats: (): Promise<Stats> => ipcRenderer.invoke('stats:get'),
     onAdded: (cb: (e: HistoryEntry) => void) => on('history:added', cb)
   },
@@ -60,6 +61,12 @@ const api = {
     toggle: (): Promise<void> => ipcRenderer.invoke('dictation:toggle'),
     pauseHotkeys: (paused: boolean): Promise<void> => ipcRenderer.invoke('hotkeys:pause', paused),
     toggleSilent: (): Promise<void> => ipcRenderer.invoke('dictation:toggleSilent'),
+    // Records the next keys pressed, anywhere: returns an id, or null when only the window can record.
+    captureKeys: (kind: 'shortcut' | 'holdKey'): Promise<number | null> => ipcRenderer.invoke('hotkeys:capture', kind),
+    stopCapture: (id: number): Promise<void> => ipcRenderer.invoke('hotkeys:stopCapture', id),
+    onCaptured: (
+      cb: (e: { id: number; held?: string[]; done?: string; refused?: 'needModifier'; cancelled?: true }) => void
+    ) => on('hotkeys:captured', cb),
     cancel: (): Promise<void> => ipcRenderer.invoke('dictation:cancel'),
     state: (): Promise<DictationState> => ipcRenderer.invoke('dictation:state'),
     onStatus: (cb: (e: StatusEvent) => void) => on('status', cb)
@@ -70,8 +77,8 @@ const api = {
     onCancel: (cb: () => void) => on('recorder:cancel', cb),
     onStartVideo: (cb: (o: { cameraId: string; playSounds: boolean }) => void) => on('recorder:startVideo', cb),
     onStopVideo: (cb: () => void) => on('recorder:stopVideo', cb),
-    submitVideo: (video: Uint8Array, mime: string, durationMs: number): Promise<HistoryEntry | null> =>
-      ipcRenderer.invoke('recorder:video', video, mime, durationMs),
+    submitVideo: (video: Uint8Array, mime: string, durationMs: number, cropped: boolean): Promise<HistoryEntry | null> =>
+      ipcRenderer.invoke('recorder:video', video, mime, durationMs, cropped),
     submit: (wav: Uint8Array, durationMs: number, level: number): Promise<HistoryEntry | null> =>
       ipcRenderer.invoke('recorder:audio', wav, durationMs, level),
     fail: (message: string): Promise<void> => ipcRenderer.invoke('recorder:error', message)
@@ -92,6 +99,8 @@ const api = {
     permissions: (): Promise<{ microphone: string; camera: string; accessibility: boolean }> => ipcRenderer.invoke('app:permissions'),
     requestAccessibility: (): Promise<boolean> => ipcRenderer.invoke('app:requestAccessibility'),
     silentShortcutOk: (): Promise<boolean> => ipcRenderer.invoke('app:silentShortcutOk'),
+    learnStats: (): Promise<{ clips: number; corrected: number }> => ipcRenderer.invoke('learn:stats'),
+    openLearnFolder: (): Promise<void> => ipcRenderer.invoke('learn:open'),
     platform: process.platform
   }
 }

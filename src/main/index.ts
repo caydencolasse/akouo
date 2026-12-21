@@ -9,8 +9,9 @@ import { sttProvider, type AiProviderId } from '@shared/providers'
 import { Dictation } from './dictation'
 import { startLog } from './log'
 import { exportSummary, makeSummary, summaryState } from './summary'
+import { learnFromEdit, openSamples, sampleStats } from './learn'
 import type { ExportFormat } from '@shared/summary'
-import { applyHotkeys, silentShortcutOk, hotkeyStatus, onHotkeyStatus, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
+import { applyHotkeys, silentShortcutOk, startCapture, stopCapture, type CaptureKind, hotkeyStatus, onHotkeyStatus, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
 import { cancelDownload, deleteModel, downloadModel, listModels, migrateModelFiles } from './models'
 import {
   dataDir,
@@ -25,6 +26,9 @@ import {
 } from './store'
 import { modelPath, engineBinary } from './transcribe'
 import { engineVersion } from './transcribe/engine'
+
+// Lets the floating pill find your face, so silent dictation records a close-up of your mouth.
+app.commandLine.appendSwitch('enable-experimental-web-platform-features')
 
 let mainWindow: BrowserWindow | null = null
 let overlay: BrowserWindow | null = null
@@ -132,6 +136,8 @@ function registerHotkeys(settings: Settings) {
     onPushStart: () => (dictation.isSilent ? dictation.stop() : dictation.start()),
     onPushEnd: () => !dictation.isSilent && dictation.stop(),
     onPushCancel: () => !dictation.isSilent && dictation.cancel(),
+    // During silent dictation, a quick tap of the hold key stops it.
+    onHoldTap: () => dictation.isSilent && dictation.stop(),
     onSilent: () => dictation.toggleSilent()
   })
 }
@@ -187,6 +193,17 @@ function registerIpc() {
   ipcMain.handle('history:list', () => getHistory())
   ipcMain.handle('history:delete', (_e, ids: string[] | 'all') => deleteHistory(ids))
   ipcMain.handle('history:update', (_e, id: string, patch: Partial<HistoryEntry>) => updateHistory(id, patch))
+  // Editing the text teaches akouo: new names go into the Dictionary, silent clips get the corrected text.
+  ipcMain.handle('history:edit', (_e, id: string, text: string) => {
+    const entry = getHistory().find((h) => h.id === id)
+    if (!entry || entry.text === text) return { entry, terms: [] as string[] }
+    const learned = learnFromEdit(entry, text)
+    const updated = updateHistory(id, { text, edited: true })
+    if (learned.terms.length) broadcast('settings:changed', getSettings())
+    return { entry: updated, terms: learned.terms }
+  })
+  ipcMain.handle('learn:stats', () => sampleStats())
+  ipcMain.handle('learn:open', () => openSamples())
   ipcMain.handle('history:recleanup', async (_e, id: string) => {
     const entry = getHistory().find((h) => h.id === id)
     if (!entry || !entry.rawText) return entry
@@ -229,14 +246,20 @@ function registerIpc() {
     }
   })
 
+  ipcMain.handle('hotkeys:capture', (e, kind: CaptureKind) =>
+    startCapture(kind, (ev) => {
+      if (!e.sender.isDestroyed()) e.sender.send('hotkeys:captured', ev)
+    })
+  )
+  ipcMain.handle('hotkeys:stopCapture', (_e, id: number) => stopCapture(id))
   ipcMain.handle('hotkeys:pause', (_e, paused: boolean) => {
     if (paused) globalShortcut.unregisterAll()
     else registerHotkeys(getSettings())
   })
   ipcMain.handle('dictation:toggle', () => dictation.toggle())
   ipcMain.handle('dictation:toggleSilent', () => dictation.toggleSilent())
-  ipcMain.handle('recorder:video', (_e, video: Uint8Array, mime: string, durationMs: number) =>
-    dictation.handleVideo(Buffer.from(video), mime, durationMs)
+  ipcMain.handle('recorder:video', (_e, video: Uint8Array, mime: string, durationMs: number, cropped: boolean) =>
+    dictation.handleVideo(Buffer.from(video), mime, durationMs, cropped)
   )
   ipcMain.handle('app:silentShortcutOk', () => silentShortcutOk())
   ipcMain.handle('dictation:cancel', () => dictation.cancel())

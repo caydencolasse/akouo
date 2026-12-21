@@ -53,3 +53,13 @@ describe('silent dictation', () => {
     expect(s.silent.model).toBe('gpt-6.3-astra')
   })
 })
+
+import { learnedTerms } from '../src/shared/learn'
+describe('learning from corrections', () => {
+  it('picks up names and terms you typed, not ordinary words', () => {
+    expect(learnedTerms('send the split are photos to tie tan', 'Send the splitR photos to aTitan.')).toEqual(['splitR', 'aTitan'])
+    expect(learnedTerms('call priya at noon', 'Call Priya at noon.')).toEqual(['Priya'])
+    expect(learnedTerms('there going home', 'They’re going home.')).toEqual([])
+    expect(learnedTerms('book the ces booth', 'Book the CES booth.')).toEqual(['CES'])
+  })
+})

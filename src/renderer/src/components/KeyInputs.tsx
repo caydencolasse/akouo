@@ -5,27 +5,85 @@ import { shortcutLabel } from '../state'
 
 const mac = () => window.akouo.app.platform === 'darwin'
 
-// While choosing keys, akouo's own shortcuts are switched off so they can't swallow the keypress.
-function useListening(): [boolean, (on: boolean) => void] {
-  const [listening, setListening] = useState(false)
-  const set = (on: boolean) => {
-    setListening(on)
-    void window.akouo.dictation.pauseHotkeys(on)
+// Records keys through akouo's keyboard watcher (sees exactly what you press, whatever has focus).
+// Only one box records at a time: starting another one stops this one.
+type CaptureEv = { id: number; held?: string[]; done?: string; refused?: 'needModifier'; cancelled?: true }
+function useSystemCapture(kind: 'shortcut' | 'holdKey', handlers: { onHeld?: (m: string[]) => void; onDone: (v: string) => void; onRefused?: () => void; onEnd: () => void }) {
+  const id = useRef<number | null>(null)
+  const h = useRef(handlers)
+  h.current = handlers
+  useEffect(() => {
+    const off = window.akouo.dictation.onCaptured((e: CaptureEv) => {
+      if (e.id !== id.current) return
+      if (e.held) h.current.onHeld?.(e.held)
+      else if (e.refused) h.current.onRefused?.()
+      else {
+        id.current = null
+        if (e.done) h.current.onDone(e.done)
+        h.current.onEnd()
+      }
+    })
+    return () => {
+      off()
+      if (id.current !== null) void window.akouo.dictation.stopCapture(id.current)
+    }
+  }, [])
+  return {
+    // true when the keyboard watcher is recording; false means the window has to record instead
+    start: async () => {
+      id.current = await window.akouo.dictation.captureKeys(kind)
+      return id.current !== null
+    },
+    stop: () => {
+      if (id.current !== null) void window.akouo.dictation.stopCapture(id.current)
+      id.current = null
+    }
   }
-  useEffect(() => () => void window.akouo.dictation.pauseHotkeys(false), [])
-  return [listening, set]
+}
+
+// Clicking anywhere else stops recording.
+function useClickAway(active: boolean, ref: React.RefObject<HTMLElement | null>, stop: () => void) {
+  useEffect(() => {
+    if (!active) return
+    const down = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) stop()
+    }
+    window.addEventListener('mousedown', down, true)
+    return () => window.removeEventListener('mousedown', down, true)
+  }, [active])
 }
 
 // ---------- Hold-to-talk key: fn, control, option, cmd, or a key you press ----------
 export function HoldKeyPicker({ value, onChange }: { value: string; onChange: (key: string) => void }) {
   const t = useT()
-  const [listening, setListening] = useListening()
+  const [listening, setListeningRaw] = useState(false)
+  const [viaWindow, setViaWindow] = useState(false)
   const custom = value.startsWith('key:')
   const isMac = mac()
   const choices = HOLD_KEY_CHOICES.filter((k) => isMac || k !== 'fn')
+  const sys = useSystemCapture('holdKey', {
+    onDone: (k) => onChange(k),
+    onEnd: () => setListeningRaw(false)
+  })
+  const setListening = async (on: boolean) => {
+    if (!on) {
+      sys.stop()
+      if (viaWindow) void window.akouo.dictation.pauseHotkeys(false)
+      setViaWindow(false)
+      return setListeningRaw(false)
+    }
+    setListeningRaw(true)
+    if (!(await sys.start())) {
+      setViaWindow(true)
+      void window.akouo.dictation.pauseHotkeys(true)
+    }
+  }
+
+  const box = useRef<HTMLDivElement>(null)
+  useClickAway(listening, box, () => void setListening(false))
 
   useEffect(() => {
-    if (!listening) return
+    if (!listening || !viaWindow) return
     const down = (e: KeyboardEvent) => {
       e.preventDefault()
       e.stopPropagation()
@@ -37,21 +95,29 @@ export function HoldKeyPicker({ value, onChange }: { value: string; onChange: (k
     }
     window.addEventListener('keydown', down, true)
     return () => window.removeEventListener('keydown', down, true)
-  }, [listening])
+  }, [listening, viaWindow])
 
   return (
-    <div className="key-picker" role="radiogroup" aria-label={t('set.pushKey')}>
+    <div className="key-picker" role="radiogroup" aria-label={t('set.pushKey')} ref={box}>
       {choices.map((k) => (
-        <button key={k} role="radio" aria-checked={value === k} className={`key-choice ${value === k ? 'on' : ''}`} onClick={() => onChange(k)}>
+        <button
+          key={k}
+          role="radio"
+          aria-checked={value === k}
+          className={`key-choice ${value === k ? 'on' : ''}`}
+          onClick={() => {
+            if (listening) void setListening(false)
+            onChange(k)
+          }}
+        >
           {holdKeyLabel(k, isMac)}
         </button>
       ))}
       <button
         role="radio"
         aria-checked={custom}
-        className={`key-choice ${custom || listening ? 'on' : ''} ${listening ? 'listening' : ''}`}
+        className={`key-choice ${custom && !listening ? 'on' : ''} ${listening ? 'listening' : ''}`}
         onClick={() => setListening(!listening)}
-        onBlur={() => listening && setListening(false)}
       >
         {listening ? t('set.pressAnyKey') : custom ? holdKeyLabel(value, isMac) : t('set.clickKey')}
       </button>
@@ -88,68 +154,70 @@ function normalizeKey(code: string, key: string): string | null {
 
 export function ShortcutInput({ value, onChange }: { value: string; onChange: (accel: string) => Promise<boolean> }) {
   const t = useT()
-  const [listening, setListening] = useListening()
+  const [listening, setListeningRaw] = useState(false)
+  const [viaWindow, setViaWindow] = useState(false)
   const [held, setHeld] = useState('')
   const [hint, setHint] = useState('')
   const isMac = mac()
-  const btn = useRef<HTMLButtonElement>(null)
+  const platform = window.akouo.app.platform
+  const refusedHint = () => setHint(t(isMac ? 'set.needModifier' : 'set.needModifierPc'))
 
-  useEffect(() => {
-    if (!listening) return
+  const save = async (accel: string) => {
+    const ok = await onChange(accel)
+    setHint(ok ? '' : t('set.shortcutFailed'))
+  }
+  const sys = useSystemCapture('shortcut', {
+    onHeld: (mods) => setHeld(shortcutLabel(mods.join('+'), platform)),
+    onRefused: refusedHint,
+    onDone: (accel) => void save(accel),
+    onEnd: () => {
+      setListeningRaw(false)
+      setHeld('')
+    }
+  })
+  const setListening = async (on: boolean) => {
     setHeld('')
+    if (!on) {
+      sys.stop()
+      if (viaWindow) void window.akouo.dictation.pauseHotkeys(false)
+      setViaWindow(false)
+      return setListeningRaw(false)
+    }
     setHint('')
+    setListeningRaw(true)
+    if (!(await sys.start())) {
+      setViaWindow(true)
+      void window.akouo.dictation.pauseHotkeys(true)
+    }
+  }
+
+  const box = useRef<HTMLDivElement>(null)
+  useClickAway(listening, box, () => void setListening(false))
+
+  // Fallback when the keyboard watcher isn't available: record in the window.
+  useEffect(() => {
+    if (!listening || !viaWindow) return
     const down = async (e: KeyboardEvent) => {
       e.preventDefault()
       e.stopPropagation()
-      if (e.key === 'Escape' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
-        setHint('')
-        return setListening(false)
-      }
+      if (e.key === 'Escape' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) return setListening(false)
       const { accel, mods } = accelFrom(e, isMac)
-      if (!accel) {
-        // Only modifiers so far: show them while they are held.
-        setHeld(shortcutLabel(mods.join('+'), window.akouo.app.platform))
-        return
-      }
+      if (!accel) return setHeld(shortcutLabel(mods.join('+'), platform))
       const key = accel.split('+').pop()!
-      if (!mods.length && !/^F\d+$/.test(key)) {
-        setHint(t(isMac ? 'set.needModifier' : 'set.needModifierPc'))
-        return
-      }
-      if (mods.length === 1 && mods[0] === 'Shift' && !/^F\d+$/.test(key)) {
-        setHint(t(isMac ? 'set.needModifier' : 'set.needModifierPc'))
-        return
-      }
-      setListening(false)
-      const ok = await onChange(accel)
-      setHint(ok ? '' : t('set.shortcutFailed'))
+      if (!/^F\d+$/.test(key) && (!mods.length || (mods.length === 1 && mods[0] === 'Shift'))) return refusedHint()
+      await setListening(false)
+      await save(accel)
     }
-    const up = (e: KeyboardEvent) => setHeld(shortcutLabel(accelFrom(e, isMac).mods.join('+'), window.akouo.app.platform))
     window.addEventListener('keydown', down, true)
-    window.addEventListener('keyup', up, true)
-    return () => {
-      window.removeEventListener('keydown', down, true)
-      window.removeEventListener('keyup', up, true)
-    }
-  }, [listening])
+    return () => window.removeEventListener('keydown', down, true)
+  }, [listening, viaWindow])
 
   return (
-    <div className="shortcut-field">
-      <button
-        ref={btn}
-        className={`shortcut ${listening ? 'listening' : ''}`}
-        onClick={() => setListening(!listening)}
-        onBlur={() => {
-          if (listening) {
-            setListening(false)
-            setHint('')
-          }
-        }}
-        aria-label={t('set.changeShortcut')}
-      >
-        {listening ? held || t('set.recordShortcut') : shortcutLabel(value, window.akouo.app.platform)}
+    <div className="shortcut-field" ref={box}>
+      <button className={`shortcut ${listening ? 'listening' : ''}`} onClick={() => setListening(!listening)} aria-label={t('set.changeShortcut')}>
+        {listening ? held || t('set.recordShortcut') : shortcutLabel(value, platform)}
       </button>
-      {hint && <span className="field-hint">{hint}</span>}
+      {listening ? <span className="field-hint">{hint || t('set.escToCancel')}</span> : hint && <span className="field-hint">{hint}</span>}
     </div>
   )
 }

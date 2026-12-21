@@ -12,12 +12,14 @@ export function SettingsPage() {
   const [mics, setMics] = useState<MediaDeviceInfo[]>([])
   const [cams, setCams] = useState<MediaDeviceInfo[]>([])
   const [silentOk, setSilentOk] = useState(true)
+  const [learnStats, setLearnStats] = useState<{ clips: number; corrected: number } | null>(null)
   const [pushAvailable, setPushAvailable] = useState(true)
   const [shortcutError, setShortcutError] = useState(false)
   const platform = window.akouo.app.platform
 
   useEffect(() => {
     window.akouo.engine.status().then((e) => setPushAvailable(e.pushToTalkAvailable))
+    window.akouo.app.learnStats().then(setLearnStats)
     // Labels are only available after microphone permission was granted once.
     navigator.mediaDevices
       .enumerateDevices()
@@ -135,6 +137,28 @@ export function SettingsPage() {
             <Row label={t('silent.voice')} hint={t('silent.voiceHint')}>
               <Toggle checked={s.silent.voiceCommand} onChange={(voiceCommand) => setSilent({ voiceCommand })} />
             </Row>
+            <Row label={t('silent.speed')} hint={t(`silent.speed.${s.silent.speed}.hint` as never)}>
+              <Select
+                value={s.silent.speed}
+                options={[
+                  { value: 'fast', label: t('silent.speed.fast') },
+                  { value: 'balanced', label: t('silent.speed.balanced') },
+                  { value: 'accurate', label: t('silent.speed.accurate') }
+                ]}
+                onChange={(speed) => setSilent({ speed: speed as typeof s.silent.speed })}
+              />
+            </Row>
+            <Row label={t('silent.learn')} hint={t('silent.learnHint')}>
+              <Toggle checked={s.silent.learn} onChange={(learn) => setSilent({ learn })} />
+            </Row>
+            {learnStats && (s.silent.learn || learnStats.clips > 0) && (
+              <div className="button-row">
+                <span className="muted small">{t('silent.learnStats', { clips: learnStats.clips, corrected: learnStats.corrected })}</span>
+                <button className="btn ghost small" onClick={() => window.akouo.app.openLearnFolder()}>
+                  {t('silent.openLearn')}
+                </button>
+              </div>
+            )}
             <Row label={t('silent.camera')}>
               <Select
                 value={s.silent.cameraId}

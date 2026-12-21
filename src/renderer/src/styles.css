@@ -341,3 +341,9 @@ select {
 .field-hint { font-size: 12px; color: var(--text-2); }
 .link { background: none; border: 0; padding: 0; color: var(--text); font: inherit; text-decoration: underline; cursor: pointer; }
 @container (max-width: 520px) { .key-picker { justify-content: flex-start; } .shortcut-field { align-items: flex-start; } }
+
+/* Editing an entry */
+.entry-edit textarea { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--text-3); background: var(--surface); color: var(--text); font: 15px/1.5 var(--font-body, inherit); resize: vertical; }
+.entry-edit textarea:focus { outline: none; border-color: var(--text); }
+.entry-edit .button-row { margin-top: 8px; }
+.entry-learned { margin: 8px 0 0; color: var(--text-2); }

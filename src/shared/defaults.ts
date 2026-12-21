@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   engineThreads: 0,
   transcription: { provider: 'openai', model: 'gpt-transcribe', baseUrl: '' },
 
-  silent: { enabled: true, hotkey: 'Alt+Shift+Space', cameraId: '', voiceCommand: true, model: 'gpt-6.3-astra' },
+  silent: { enabled: true, hotkey: 'Control+Shift+Space', cameraId: '', voiceCommand: true, model: 'gpt-6.3-astra', speed: 'balanced', learn: false },
 
   cleanupMode: 'basic',
   ai: { provider: typeof process !== 'undefined' && process.platform === 'darwin' ? 'apple' : 'local', models: {}, baseUrls: {}, customPrompt: '' },
@@ -82,7 +82,12 @@ export function withDefaults(stored: Partial<Settings> | undefined): Settings {
     ai: { ...ai, models: { ...ai.models }, baseUrls: { ...ai.baseUrls } },
     savedKeys: {},
     webhook: { ...DEFAULT_SETTINGS.webhook, ...(s.webhook ?? {}) },
-    silent: { ...DEFAULT_SETTINGS.silent, ...(s.silent ?? {}) },
+    silent: {
+      ...DEFAULT_SETTINGS.silent,
+      ...(s.silent ?? {}),
+      // The first default (⌥⇧Space) clashed with the ⌥ hold-to-talk key.
+      ...(s.silent?.hotkey === 'Alt+Shift+Space' ? { hotkey: DEFAULT_SETTINGS.silent.hotkey } : {})
+    },
     vocabulary: s.vocabulary ?? [],
     replacements: s.replacements ?? []
   }

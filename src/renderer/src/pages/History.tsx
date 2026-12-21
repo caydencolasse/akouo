@@ -107,7 +107,13 @@ export function History() {
         <section key={day} className="day">
           <h3 className="day-title">{day}</h3>
           {list.map((e) => (
-            <HistoryItem key={e.id} entry={e} onDelete={() => remove(e.id)} onRecleanup={() => recleanup(e.id)} />
+            <HistoryItem
+              key={e.id}
+              entry={e}
+              onDelete={() => remove(e.id)}
+              onRecleanup={() => recleanup(e.id)}
+              onEdited={(u) => setItems((prev) => prev.map((p) => (p.id === u.id ? u : p)))}
+            />
           ))}
         </section>
       ))}
@@ -115,10 +121,30 @@ export function History() {
   )
 }
 
-function HistoryItem({ entry, onDelete, onRecleanup }: { entry: HistoryEntry; onDelete: () => void; onRecleanup: () => void }) {
+function HistoryItem({
+  entry,
+  onDelete,
+  onRecleanup,
+  onEdited
+}: {
+  entry: HistoryEntry
+  onDelete: () => void
+  onRecleanup: () => void
+  onEdited: (e: HistoryEntry) => void
+}) {
   const t = useT()
   const { settings } = useApp()
   const [showRaw, setShowRaw] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(entry.text)
+  const [learned, setLearned] = useState<string[]>([])
+  const save = async () => {
+    const res = await window.akouo.history.edit(entry.id, draft.trim())
+    setEditing(false)
+    if (res.entry) onEdited(res.entry)
+    setLearned(res.terms)
+    if (res.terms.length) setTimeout(() => setLearned([]), 6000)
+  }
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     await window.akouo.app.copy(entry.text)
@@ -135,7 +161,9 @@ function HistoryItem({ entry, onDelete, onRecleanup }: { entry: HistoryEntry; on
           {entry.language && entry.language !== 'auto' && <span className="chip">{languageName(entry.language)}</span>}
           {!entry.error && <span>{t('history.words', { n: countWords(entry.text) })}</span>}
           <span>{(entry.durationMs / 1000).toFixed(1)}s</span>
+          {entry.engine === 'silent' && <span className="chip">{t('history.silent')}</span>}
           {entry.pasted && <span className="chip ok">{t('history.pasted')}</span>}
+          {entry.edited && <span className="chip">{t('history.edited')}</span>}
         </div>
         <div className="entry-actions">
           {!entry.error && (
@@ -148,6 +176,16 @@ function HistoryItem({ entry, onDelete, onRecleanup }: { entry: HistoryEntry; on
                   {showRaw ? t('history.hideRaw') : t('history.showRaw')}
                 </button>
               )}
+              <button
+                className="btn ghost small"
+                onClick={() => {
+                  setDraft(entry.text)
+                  setEditing(true)
+                }}
+                title={t('history.editHelp')}
+              >
+                {t('history.edit')}
+              </button>
               <button className="btn ghost small" onClick={onRecleanup} aria-label={t('history.recleanup')} title={t('history.recleanup')}>
                 <Icon name="refresh" size={14} />
               </button>
@@ -158,7 +196,32 @@ function HistoryItem({ entry, onDelete, onRecleanup }: { entry: HistoryEntry; on
           </button>
         </div>
       </div>
-      <p className="entry-text">{entry.error ?? entry.text}</p>
+      {editing ? (
+        <div className="entry-edit">
+          <textarea
+            value={draft}
+            autoFocus
+            rows={Math.min(8, Math.max(2, Math.ceil(draft.length / 80)))}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void save()
+              if (e.key === 'Escape') setEditing(false)
+            }}
+          />
+          <div className="button-row">
+            <button className="btn small" onClick={save} disabled={!draft.trim()}>
+              {t('history.saveEdit')}
+            </button>
+            <button className="btn ghost small" onClick={() => setEditing(false)}>
+              {t('history.cancelEdit')}
+            </button>
+            <span className="muted small">{t('history.editHelp')}</span>
+          </div>
+        </div>
+      ) : (
+        <p className="entry-text">{entry.error ?? entry.text}</p>
+      )}
+      {learned.length > 0 && <p className="entry-learned small">{t('history.learned', { words: learned.join(', ') })}</p>}
       {entry.note && <p className="entry-note small">{entry.note}</p>}
       {showRaw && entry.rawText && <p className="entry-raw">{entry.rawText}</p>}
     </article>

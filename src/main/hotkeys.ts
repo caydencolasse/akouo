@@ -13,6 +13,7 @@ export interface HotkeyHandlers {
   onPushStart: () => void
   onPushEnd: () => void
   onPushCancel: () => void // the hold key turned out to be part of a shortcut
+  onHoldTap: () => void // the hold key was pressed and let go on its own, with no other key
   onSilent: () => void
 }
 
@@ -29,12 +30,15 @@ let lastPushStart = 0
 
 // A modifier is also used for shortcuts (⌘C, ⌥←…), so dictation starts only once it has been
 // held alone for a moment, and pressing another key while it is held cancels instead.
-const MODIFIER_DELAY_MS = 180
+const MODIFIER_DELAY_MS = 300
+
+let otherDuringHold = false
 
 function holdDown() {
   if (pushDown) return
   pushDown = true
   pushStarted = false
+  otherDuringHold = false
   const begin = () => {
     pushTimer = null
     pushStarted = true
@@ -54,11 +58,14 @@ function holdUp() {
     pushTimer = null
   }
   if (pushStarted) handlers?.onPushEnd()
+  if (!otherDuringHold) handlers?.onHoldTap()
   pushStarted = false
 }
 
 function otherKey() {
-  if (!pushDown || !pushIsModifier) return
+  if (!pushDown) return
+  otherDuringHold = true
+  if (!pushIsModifier) return
   if (pushTimer) {
     clearTimeout(pushTimer)
     pushTimer = null
@@ -87,6 +94,10 @@ function startFn(): boolean {
     while ((i = buf.indexOf('\n')) >= 0) {
       const word = buf.slice(0, i).trim()
       buf = buf.slice(i + 1)
+      if (capture) {
+        if (word === 'down' && capture.kind === 'holdKey') finishCapture({ key: 'fn' })
+        continue
+      }
       if (!usingFn) continue
       if (word === 'down') holdDown()
       else if (word === 'up') holdUp()
@@ -178,19 +189,19 @@ function startPushToTalk(settings: Settings): boolean {
   holdUp()
   const key = settings.pushToTalkKey
   pushIsModifier = isModifierChoice(key)
+  if (!keyboardAllowed()) return false
+  ensureHook() // also used to record new shortcuts and to notice other keys
   if (settings.recordingMode === 'toggle') {
     pushCodes = new Set()
     stopFn()
     return false
   }
-  if (!keyboardAllowed()) return false
-
   if (key === 'fn') {
     pushCodes = new Set()
     usingFn = true
-    const ok = startFn()
-    // The keyboard hook still runs so other keys pressed with fn are noticed for shortcuts.
-    return ok
+    // macOS also needs the fn helper for the hold-to-talk fn key.
+    // (Other keys pressed while fn is held come from the helper too.)
+    return startFn()
   }
   stopFn()
   const hook = uiohook()
@@ -202,22 +213,140 @@ function startPushToTalk(settings: Settings): boolean {
     console.warn('[hotkeys] unknown hold key', key)
     return false
   }
-  if (!hookStarted) {
-    hook.uIOhook.on('keydown', (e) => {
-      if (pushCodes.has(e.keycode)) holdDown()
-      else otherKey()
-    })
-    hook.uIOhook.on('keyup', (e) => {
-      if (pushCodes.has(e.keycode)) holdUp()
-    })
-    try {
-      hook.uIOhook.start()
-      hookStarted = true
-    } catch (e) {
-      console.warn('[hotkeys] could not start keyboard hook:', e)
-    }
+  return hookStarted
+}
+
+function ensureHook(): boolean {
+  const hook = uiohook()
+  if (!hook || hookStarted || !keyboardAllowed()) return hookStarted
+  const names = new Map<number, string>()
+  for (const [name, code] of Object.entries(hook.UiohookKey as Record<string, number>)) if (!names.has(code)) names.set(code, name)
+  keyName = (code) => names.get(code) ?? null
+  hook.uIOhook.on('keydown', (e) => {
+    if (capture) return onCaptureKey(e)
+    if (pushCodes.has(e.keycode)) holdDown()
+    else otherKey()
+  })
+  hook.uIOhook.on('keyup', (e) => {
+    if (capture) return onCaptureKeyUp(e)
+    if (pushCodes.has(e.keycode)) holdUp()
+  })
+  try {
+    hook.uIOhook.start()
+    hookStarted = true
+  } catch (e) {
+    console.warn('[hotkeys] could not start keyboard hook:', e)
   }
   return hookStarted
+}
+
+// ---------- Recording a new shortcut or hold key ----------
+// Done with the keyboard hook rather than the window, so it sees exactly the keys pressed, whatever
+// has focus and whatever the system menus do with them. Only one recording runs at a time.
+export type CaptureKind = 'shortcut' | 'holdKey'
+export type CaptureEvent =
+  | { id: number; held: string[] } // modifiers held so far
+  | { id: number; done: string } // the finished shortcut or hold key
+  | { id: number; refused: 'needModifier' }
+  | { id: number; cancelled: true }
+
+let keyName: (code: number) => string | null = () => null
+let capture: { id: number; kind: CaptureKind; send: (e: CaptureEvent) => void; mods: Set<string> } | null = null
+let captureSeq = 0
+
+const MOD_NAMES: Record<string, string> = {
+  Meta: 'Command', MetaRight: 'Command', Ctrl: 'Control', CtrlRight: 'Control',
+  Alt: 'Alt', AltRight: 'Alt', Shift: 'Shift', ShiftRight: 'Shift'
+}
+const MOD_ORDER = ['Command', 'Control', 'Alt', 'Shift']
+
+// Keyboard hook names -> Electron accelerator key names.
+export function acceleratorKey(name: string): string | null {
+  if (/^[A-Z0-9]$/.test(name) || /^F([1-9]|1\d|2[0-4])$/.test(name)) return name
+  const map: Record<string, string> = {
+    Space: 'Space', Tab: 'Tab', Enter: 'Return', Backspace: 'Backspace', Delete: 'Delete', Insert: 'Insert',
+    Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown',
+    ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
+    Semicolon: ';', Equal: '=', Comma: ',', Minus: '-', Period: '.', Slash: '/', Backquote: '`',
+    BracketLeft: '[', Backslash: '\\', BracketRight: ']', Quote: "'",
+    NumpadAdd: 'numadd', NumpadSubtract: 'numsub', NumpadMultiply: 'nummult', NumpadDivide: 'numdiv', NumpadDecimal: 'numdec'
+  }
+  if (map[name]) return map[name]
+  const num = name.match(/^Numpad(\d)$/)
+  return num ? `num${num[1]}` : null
+}
+
+export function buildAccelerator(mods: Iterable<string>, key: string, mac = process.platform === 'darwin'): string {
+  const set = new Set(mods)
+  const ordered = MOD_ORDER.filter((m) => set.has(m)).map((m) => (!mac && m === 'Command' ? 'Super' : m))
+  return [...ordered, key].join('+')
+}
+
+function heldMods(): string[] {
+  return MOD_ORDER.filter((m) => capture?.mods.has(m))
+}
+
+function onCaptureKey(e: { keycode: number }) {
+  if (!capture) return
+  const name = keyName(e.keycode)
+  if (!name) return
+  if (capture.kind === 'holdKey') {
+    if (name === 'Escape') return finishCapture({ cancelled: true })
+    return finishCapture({ done: `key:${name}` })
+  }
+  const mod = MOD_NAMES[name]
+  if (mod) {
+    capture.mods.add(mod)
+    capture.send({ id: capture.id, held: heldMods() })
+    return
+  }
+  const mods = heldMods()
+  if (name === 'Escape' && !mods.length) return finishCapture({ cancelled: true })
+  const key = acceleratorKey(name)
+  if (!key) return
+  const fKey = /^F\d+$/.test(key)
+  if (!fKey && (!mods.length || (mods.length === 1 && mods[0] === 'Shift'))) {
+    capture.send({ id: capture.id, refused: 'needModifier' })
+    return
+  }
+  finishCapture({ done: buildAccelerator(mods, key) })
+}
+
+function onCaptureKeyUp(e: { keycode: number }) {
+  if (!capture || capture.kind !== 'shortcut') return
+  const mod = MOD_NAMES[keyName(e.keycode) ?? '']
+  if (mod) {
+    // Left and right count as one, so only drop it if neither side is still down: simplest is to drop it.
+    capture.mods.delete(mod)
+    capture.send({ id: capture.id, held: heldMods() })
+  }
+}
+
+function finishCapture(result: { done: string } | { cancelled: true } | { key: string }) {
+  if (!capture) return
+  const c = capture
+  capture = null
+  if ('key' in result) c.send({ id: c.id, done: result.key })
+  else c.send({ id: c.id, ...result } as CaptureEvent)
+  // Put the shortcuts back.
+  if (lastSettings && handlers) applyHotkeys(lastSettings, handlers)
+}
+
+// Returns the recording's id, or null when the keyboard hook isn't available (the window records instead).
+export function startCapture(kind: CaptureKind, send: (e: CaptureEvent) => void): number | null {
+  if (!ensureHook()) return null
+  if (capture) finishCapture({ cancelled: true })
+  holdUp()
+  globalShortcut.unregisterAll() // so the current shortcuts can be pressed and recorded
+  registeredToggle = null
+  registeredSilent = null
+  capture = { id: ++captureSeq, kind, send, mods: new Set() }
+  if (kind === 'holdKey' && process.platform === 'darwin') startFn() // so fn can be picked
+  return capture.id
+}
+
+export function stopCapture(id: number): void {
+  if (capture?.id === id) finishCapture({ cancelled: true })
 }
 
 function setStatus(next: HotkeyStatus) {

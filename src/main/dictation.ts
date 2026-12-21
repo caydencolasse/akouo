@@ -6,9 +6,10 @@ import type { DictationState, HistoryEntry, StatusEvent } from '@shared/types'
 import { cleanup } from './cleanup'
 import { setCancelKey } from './hotkeys'
 import { pasteText } from './paste'
-import { addHistory, audioDir, getSettings } from './store'
+import { addHistory, audioDir, getHistory, getSettings } from './store'
 import { transcribe } from './transcribe'
 import { lipRead } from './lipread'
+import { saveSample } from './learn'
 import { basicCleanup } from '@shared/text'
 import { isSilentCommand } from '@shared/keys'
 
@@ -196,7 +197,7 @@ export class Dictation {
   }
 
   // The overlay sends the finished camera clip here.
-  async handleVideo(video: Uint8Array, mime: string, durationMs: number): Promise<HistoryEntry | null> {
+  async handleVideo(video: Uint8Array, mime: string, durationMs: number, cropped = false): Promise<HistoryEntry | null> {
     const settings = getSettings()
     if (durationMs < 600 || video.byteLength < 2000) {
       this.silent = false
@@ -224,7 +225,14 @@ export class Dictation {
     }
     try {
       this.set('transcribing')
-      const raw = await lipRead(settings, path, mime)
+      // A few things said earlier today help tell apart words that look the same on the lips.
+      const today = new Date().toDateString()
+      const recent = getHistory()
+        .filter((e) => !e.error && e.text && new Date(e.createdAt).toDateString() === today)
+        .slice(0, 4)
+        .reverse()
+        .map((e) => e.text.slice(0, 300))
+      const raw = await lipRead(settings, path, mime, { cropped, recent })
       if (!raw) {
         this.silent = false
         this.set('idle', { message: 'Couldn’t read any words' })
@@ -238,6 +246,11 @@ export class Dictation {
         entry.pasted = await pasteText(text, { restoreClipboard: settings.restoreClipboard, pressEnter: settings.pressEnterAfterPaste })
       }
       addHistory(entry)
+      try {
+        saveSample(entry, path, ext, cropped)
+      } catch (e) {
+        console.warn('[learn] could not keep the clip:', e)
+      }
       this.hooks.onEntry(entry)
       this.set('done', { text })
       this.hooks.hideOverlay(1200)

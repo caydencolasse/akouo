@@ -94,29 +94,81 @@ export function chime(kind: 'start' | 'stop') {
 }
 
 // Records the camera for silent dictation. Only video is kept; the microphone is never opened.
+// Where the system can find faces (macOS Vision, through the browser's FaceDetector), only a
+// close-up of the mouth is recorded: a much smaller clip that uploads faster and that the model
+// reads more accurately. Otherwise the whole picture is recorded at a modest size.
+type Box = { x: number; y: number; width: number; height: number }
+declare const FaceDetector: { new (o?: { fastMode?: boolean; maxDetectedFaces?: number }): { detect(src: CanvasImageSource): Promise<{ boundingBox: DOMRectReadOnly }[]> } } | undefined
+
 export class VideoRecorder {
-  stream: MediaStream | null = null
+  stream: MediaStream | null = null // the live camera, for the preview
   private rec: MediaRecorder | null = null
   private parts: Blob[] = []
   private startedAt = 0
+  private timer: ReturnType<typeof setInterval> | null = null
+  private detectTimer: ReturnType<typeof setInterval> | null = null
   mime = ''
+  cropped = false
 
   async start(cameraId: string): Promise<MediaStream> {
     this.parts = []
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: {
-        deviceId: cameraId ? { exact: cameraId } : undefined,
-        width: { ideal: 960 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 30 },
-        facingMode: 'user'
-      }
+      video: { deviceId: cameraId ? { exact: cameraId } : undefined, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, facingMode: 'user' }
     })
-    // MP4 where the system can make it (Macs), WebM elsewhere.
+    const video = document.createElement('video')
+    video.muted = true
+    video.playsInline = true
+    video.srcObject = this.stream
+    await video.play()
+
+    const detector = typeof FaceDetector !== 'undefined' ? new FaceDetector({ fastMode: true, maxDetectedFaces: 1 }) : null
+    this.cropped = !!detector
+    const canvas = document.createElement('canvas')
+    canvas.width = detector ? 384 : 640
+    canvas.height = detector ? 256 : 360
+    const ctx = canvas.getContext('2d')!
+    let mouth: Box | null = null // smoothed crop around the lower face
+
+    if (detector) {
+      const find = async () => {
+        try {
+          const faces = await detector.detect(video)
+          const f = faces[0]?.boundingBox
+          if (!f) return
+          // From just below the nose to under the chin, a little wider than the face.
+          const w = f.width * 1.05
+          const h = w * (canvas.height / canvas.width)
+          const next = { x: f.x + f.width / 2 - w / 2, y: f.y + f.height * 0.72 - h / 2, width: w, height: h }
+          mouth = mouth
+            ? { x: mouth.x * 0.6 + next.x * 0.4, y: mouth.y * 0.6 + next.y * 0.4, width: mouth.width * 0.6 + next.width * 0.4, height: mouth.height * 0.6 + next.height * 0.4 }
+            : next
+        } catch {
+          /* keep the last box */
+        }
+      }
+      await find()
+      this.detectTimer = setInterval(find, 200)
+    }
+
+    const draw = () => {
+      const vw = video.videoWidth || 1280
+      const vh = video.videoHeight || 720
+      if (mouth) ctx.drawImage(video, mouth.x, mouth.y, mouth.width, mouth.height, 0, 0, canvas.width, canvas.height)
+      else if (detector) {
+        // No face found yet: the lower middle of the picture, where the mouth usually is.
+        const w = vw * 0.45
+        const h = w * (canvas.height / canvas.width)
+        ctx.drawImage(video, (vw - w) / 2, vh * 0.55 - h / 2, w, h, 0, 0, canvas.width, canvas.height)
+      } else ctx.drawImage(video, 0, 0, vw, vh, 0, 0, canvas.width, canvas.height)
+    }
+    draw()
+    this.timer = setInterval(draw, 1000 / 25)
+
+    const out = canvas.captureStream(25)
     const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
     this.mime = types.find((t) => MediaRecorder.isTypeSupported(t)) ?? ''
-    this.rec = new MediaRecorder(this.stream, { mimeType: this.mime || undefined, videoBitsPerSecond: 2_500_000 })
+    this.rec = new MediaRecorder(out, { mimeType: this.mime || undefined, videoBitsPerSecond: detector ? 900_000 : 1_200_000 })
     this.mime = this.rec.mimeType || this.mime || 'video/webm'
     this.rec.ondataavailable = (e) => e.data.size && this.parts.push(e.data)
     this.rec.start(500)
@@ -124,7 +176,7 @@ export class VideoRecorder {
     return this.stream
   }
 
-  async stop(): Promise<{ video: Uint8Array; mime: string; durationMs: number }> {
+  async stop(): Promise<{ video: Uint8Array; mime: string; durationMs: number; cropped: boolean }> {
     const durationMs = performance.now() - this.startedAt
     const rec = this.rec
     if (rec && rec.state !== 'inactive') {
@@ -136,7 +188,7 @@ export class VideoRecorder {
     this.teardown()
     const blob = new Blob(this.parts, { type: this.mime })
     this.parts = []
-    return { video: new Uint8Array(await blob.arrayBuffer()), mime: this.mime.split(';')[0], durationMs }
+    return { video: new Uint8Array(await blob.arrayBuffer()), mime: this.mime.split(';')[0], durationMs, cropped: this.cropped }
   }
 
   cancel(): void {
@@ -146,6 +198,9 @@ export class VideoRecorder {
   }
 
   private teardown() {
+    if (this.timer) clearInterval(this.timer)
+    if (this.detectTimer) clearInterval(this.detectTimer)
+    this.timer = this.detectTimer = null
     this.stream?.getTracks().forEach((t) => t.stop()) // turns the camera light off right away
     this.stream = null
     this.rec = null

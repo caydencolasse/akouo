@@ -42,6 +42,8 @@ export interface Settings {
     cameraId: string // '' = default camera
     voiceCommand: boolean // saying "silent dictation" switches it on
     model: string
+    speed: 'fast' | 'balanced' | 'accurate' // how hard the model thinks, and whether it uses OpenAI's Fast mode
+    learn: boolean // keep clips and your corrections on this computer to improve lip reading
   }
 
   // Cleanup
@@ -90,6 +92,7 @@ export interface HistoryEntry {
   audioPath?: string
   error?: string
   note?: string // e.g. why AI cleanup was skipped
+  edited?: boolean // you corrected the text in History
 }
 
 export interface ModelInfo {
