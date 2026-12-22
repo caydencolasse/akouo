@@ -68,7 +68,7 @@ export interface PromoCode {
 export const PROMO_CODES: Record<string, PromoCode> = {
   SILENT: { code: 'SILENT', plans: ['pro', 'ultra'], intervals: ['month'], trialDays: 30, summary: '1 month free, then 50% off for 6 months' },
   FRIEND: { code: 'FRIEND', plans: ['pro', 'ultra'], intervals: ['month', 'year'], trialDays: 0, summary: '1 year free' },
-  AUDIOMERSE: { code: 'AUDIOMERSE', plans: ['ultra'], intervals: ['month'], trialDays: 90, summary: '3 months free, then 25% off for 9 months' }
+  AUMERSE: { code: 'AUMERSE', plans: ['ultra'], intervals: ['month'], trialDays: 90, summary: '3 months free, then 25% off for 9 months' }
 }
 
 export function findPromo(code: string): PromoCode | null {

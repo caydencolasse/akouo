@@ -19,7 +19,7 @@ const PLANS = {
 const PROMOS = {
   SILENT: { coupon: 'akouo_silent', plans: ['pro', 'ultra'], intervals: ['month'], trialDays: 30, percent: 50, months: 7, name: 'SILENT: 1 month free, then 50% off for 6 months' },
   FRIEND: { coupon: 'akouo_friend', plans: ['pro', 'ultra'], intervals: ['month', 'year'], trialDays: 0, percent: 100, months: 12, name: 'FRIEND: 1 year free' },
-  AUDIOMERSE: { coupon: 'akouo_audiomerse', plans: ['ultra'], intervals: ['month'], trialDays: 90, percent: 25, months: 12, name: 'AUDIOMERSE: 3 months free, then 25% off for 9 months' }
+  AUMERSE: { coupon: 'akouo_audiomerse', plans: ['ultra'], intervals: ['month'], trialDays: 90, percent: 25, months: 12, name: 'AUMERSE: 3 months free, then 25% off for 9 months' }
 }
 const priceKey = (plan, interval) => `akouo_${plan}_${interval}`
 

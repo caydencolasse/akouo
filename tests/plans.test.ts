@@ -13,12 +13,12 @@ describe('plans and codes', () => {
   it('knows the three codes, in any case', () => {
     expect(findPromo('silent')?.trialDays).toBe(30)
     expect(findPromo(' Friend ')?.code).toBe('FRIEND')
-    expect(findPromo('AUDIOMERSE')?.plans).toEqual(['ultra'])
+    expect(findPromo('AUMERSE')?.plans).toEqual(['ultra'])
     expect(findPromo('NOPE')).toBeNull()
   })
   it('checks which plan and billing a code fits', () => {
-    expect(promoProblem(findPromo('AUDIOMERSE')!, 'pro', 'month')).toMatch(/Ultra/)
-    expect(promoProblem(findPromo('AUDIOMERSE')!, 'ultra', 'month')).toBeNull()
+    expect(promoProblem(findPromo('AUMERSE')!, 'pro', 'month')).toMatch(/Ultra/)
+    expect(promoProblem(findPromo('AUMERSE')!, 'ultra', 'month')).toBeNull()
     expect(promoProblem(findPromo('SILENT')!, 'pro', 'year')).toMatch(/monthly/)
     expect(promoProblem(findPromo('FRIEND')!, 'ultra', 'year')).toBeNull()
   })

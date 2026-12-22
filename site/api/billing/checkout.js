@@ -1,4 +1,4 @@
-// Starts a Stripe Checkout for Pro or Ultra, with an optional akouo code (SILENT, FRIEND, AUDIOMERSE).
+// Starts a Stripe Checkout for Pro or Ultra, with an optional akouo code (SILENT, FRIEND, AUMERSE).
 const { SITE, PLANS, PROMOS, priceKey, json, body, userFrom, stripe, getCatalog, findCustomer, handle } = require('../_lib')
 
 module.exports = handle(async (req, res) => {
