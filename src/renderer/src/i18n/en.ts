@@ -175,7 +175,7 @@ export const en = {
   'silent.voice': 'Say “silent dictation” to switch it on',
   'silent.voiceHint': 'Dictate those words with your normal shortcut and akouo turns the camera on instead of typing them.',
   'silent.learn': 'Learn from my corrections',
-  'silent.learnHint': 'Keeps each silent clip on this Mac with what akouo read. When you fix the text in History, the pair becomes training data for the open-source lip-reading models. Nothing is uploaded.',
+  'silent.learnHint': 'Keeps each silent clip on this Mac with what akouo read. When you fix the text in History, the pair becomes training data for the open-source lip-reading models. This setting uploads nothing.',
   'silent.learnStats': '{clips} clips kept, {corrected} corrected',
   'silent.openLearn': 'Open training data',
   'silent.camera': 'Camera',

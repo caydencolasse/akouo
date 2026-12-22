@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   engineThreads: 0,
   transcription: { provider: 'openai', model: 'gpt-transcribe', baseUrl: '' },
 
-  silent: { enabled: true, hotkey: 'Control+Shift+Space', cameraId: '', voiceCommand: true, model: 'gpt-6.3-astra', speed: 'balanced', learn: false },
+  silent: { enabled: true, hotkey: 'Control+Shift+Space', cameraId: '', voiceCommand: true, model: 'gpt-6.3-astra', speed: 'balanced', learn: false, share: true, shareSince: 0 },
 
   cleanupMode: 'basic',
   ai: { provider: typeof process !== 'undefined' && process.platform === 'darwin' ? 'apple' : 'local', models: {}, baseUrls: {}, customPrompt: '' },
@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
   replacements: [],
 
   keepAudio: false,
+  termsSeen: 0,
   historyLimit: 0,
   onboarded: false,
   designVersion: 2

@@ -116,6 +116,7 @@ const api = {
     requestAccessibility: (): Promise<boolean> => ipcRenderer.invoke('app:requestAccessibility'),
     silentShortcutOk: (): Promise<boolean> => ipcRenderer.invoke('app:silentShortcutOk'),
     buildInfo: (): Promise<{ version: string; official: boolean }> => ipcRenderer.invoke('app:buildInfo'),
+    shareInfo: (): Promise<{ official: boolean; installId: string | null }> => ipcRenderer.invoke('share:info'),
     learnStats: (): Promise<{ clips: number; corrected: number }> => ipcRenderer.invoke('learn:stats'),
     openLearnFolder: (): Promise<void> => ipcRenderer.invoke('learn:open'),
     platform: process.platform

@@ -45,6 +45,8 @@ export interface Settings {
     model: string
     speed: 'fast' | 'balanced' | 'accurate' // how hard the model thinks, and whether it uses OpenAI's Fast mode
     learn: boolean // keep clips and your corrections on this computer to improve lip reading
+    share: boolean // official app: send clips to akouo to train its own lip-reading model (see /terms#training)
+    shareSince: number // only clips made after this moment are shared (0 = not started yet)
   }
 
   // Cleanup
@@ -70,6 +72,7 @@ export interface Settings {
 
   // Privacy
   keepAudio: boolean
+  termsSeen: number // the terms version the user has been told about (see TERMS_VERSION)
   historyLimit: number // 0 = unlimited
   onboarded: boolean
   designVersion: number

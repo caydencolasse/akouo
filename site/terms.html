@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>akouo · Terms of Service</title>
+<link rel="icon" href="/assets/favicon.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f9f9f9;color:#1b1b1b;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;line-height:1.6}
+main{max-width:720px;margin:0 auto;padding:56px 24px 72px}
+.brand{font-family:"DM Sans",system-ui,sans-serif;font-weight:600;color:#1b1b1b;text-decoration:none;font-size:20px}
+h1{font-family:"DM Sans",system-ui,sans-serif;font-size:34px;line-height:1.2;margin:32px 0 6px}
+.updated{color:#5c5f61;margin:0 0 32px;font-size:14px}
+h2{font-family:"DM Sans",system-ui,sans-serif;font-size:20px;margin:36px 0 8px}
+p,li{color:#3a3c3d}
+ul{padding-left:22px}
+li{margin:4px 0}
+.box{background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:18px;padding:18px 22px;margin:16px 0}
+.box p{margin:6px 0}
+a{color:#1b1b1b}
+footer{margin-top:48px;font-size:13px;color:#5c5f61}
+</style>
+</head>
+<body>
+<main>
+<a class="brand" href="/">akouo</a>
+<h1>Terms of Service</h1>
+<p class="updated">Last updated December 22, 2026</p>
+
+<p>These terms cover the akouo desktop app you download from this site or from akouo's GitHub releases (the "app"), akouo accounts, and paid plans. akouo is made by aTitan, Inc. ("aTitan", "we"). By installing or using the app, you agree to these terms.</p>
+
+<p>If you build akouo yourself from the source code on GitHub, the <a href="https://github.com/caydencolasse/akouo/blob/main/LICENSE">MIT license</a> covers that code. A copy you build yourself has no plan limits and never shares data with us, so the sections on plans and data sharing below don't apply to it.</p>
+
+<h2>1. What akouo does</h2>
+<p>akouo turns your speech, and in silent dictation your lip movements, into text and types it into the app you're using. Speech is transcribed on your computer. Text cleanup and silent dictation use the AI services you choose (such as Apple, OpenAI or Anthropic). When you use one of those services, your text or video goes to that company under its own terms, using the API key you entered.</p>
+
+<h2>2. What stays on your computer</h2>
+<p>Your dictation history, audio recordings, daily summaries, dictionary and settings are kept on your computer. We don't receive them. The one exception is the silent dictation clips described in section 3, and only while that setting is on.</p>
+
+<h2 id="training">3. Helping train akouo's lip reading</h2>
+<div class="box">
+<p><strong>This is on by default in the downloadable app, and you can turn it off at any time</strong> in akouo → Settings → Data and Privacy → "Help train akouo's lip reading".</p>
+</div>
+<p>To make silent dictation work without sending video to outside AI companies, we are training our own lip-reading model. While this setting is on, each time you use silent dictation the app sends us:</p>
+<ul>
+<li>the short video clip it recorded, cropped to your mouth where the app could find it,</li>
+<li>the text akouo read from it, and the text you corrected it to in History, if you did,</li>
+<li>the language, the clip's length, the AI model used, and a random ID for your install (not your name or email).</li>
+</ul>
+<p>The app waits an hour before sending a clip, so you can correct it in History first. It never sends normal (spoken) dictations, audio, your history, or anything you dictated before you turned it on.</p>
+<p>We use these clips only to train, test and improve akouo's lip-reading models. We don't sell them, we don't use them for advertising, and we don't use them to identify you. They are kept in private storage that only aTitan's team can access, and we keep them for as long as they're useful for training, up to 3 years.</p>
+<p><strong>Turning it off:</strong> switch off "Help train akouo's lip reading" in Settings → Data and Privacy. Nothing more is sent from that moment, and clips waiting to be sent are deleted from the queue. To have clips you already shared deleted, email <a href="mailto:info@atitan.tech">info@atitan.tech</a> with your install ID, which is shown under that setting, and we'll delete them within 30 days.</p>
+<p>A model trained on many people's clips can't be untrained clip by clip. If you ask us to delete your clips, we delete the clips and stop using them in any future training.</p>
+
+<h2>4. Accounts and plans</h2>
+<p>You can use the Free plan without an account. To use Pro or Ultra you sign in with your email; we keep your email and your plan so the app knows what you've paid for. Payments are handled by Stripe. Plans renew automatically until you cancel, which you can do at any time in Settings → Plans and Billing → Manage billing. Your plan stays active until the end of the period you paid for. Prices and plan limits are shown in the app and may change; we'll tell you before a change affects a plan you pay for. Promo codes apply only as described when you enter them and can't be exchanged for money.</p>
+
+<h2>5. Using akouo responsibly</h2>
+<p>Don't use akouo to break the law, to record or read the lips of other people without their permission, or to get around plan limits in the downloadable app. You are responsible for what you dictate and where it gets typed. Check important text before you send it: speech and lip reading can be wrong.</p>
+
+<h2>6. No warranty</h2>
+<p>akouo is provided "as is", without warranties of any kind. We don't promise it will be error-free or always available. As far as the law allows, aTitan isn't liable for indirect or consequential damages, and our total liability for any claim is limited to what you paid us in the 12 months before it.</p>
+
+<h2>7. Changes to these terms</h2>
+<p>We may update these terms. When a change affects what data the app shares, the app will tell you before the change applies to you. The date at the top shows when they last changed.</p>
+
+<h2>8. Contact</h2>
+<p>aTitan, Inc. · <a href="mailto:info@atitan.tech">info@atitan.tech</a>. These terms are governed by the laws of the State of California.</p>
+
+<footer>© 2026 aTitan · <a href="/">akouo</a></footer>
+</main>
+</body>
+</html>

@@ -27,6 +27,10 @@ The downloadable app has a Free plan (2,000 words and 10 silent dictations a wee
 
 **Building akouo yourself from this repo is free, with everything unlocked.** Limits apply only to the official downloads, which are built with `MAIN_VITE_AKOUO_OFFICIAL=1`.
 
+## Privacy and training data
+
+Your dictations, audio, history and summaries stay on your computer. In the downloadable app, silent dictation clips (with what akouo read and your correction) are shared to train akouo's own lip-reading model, as the [Terms of Service](https://akouo-ai.vercel.app/terms#training) explain. Turn it off anytime in Settings → Data and Privacy. A copy you build from this source never shares anything.
+
 ## MCP
 
 akouo can run an MCP server on your computer, so AI tools such as Claude, Claude Code and Cursor can read your daily summaries and search what you dictated. Turn it on in Settings → MCP and copy the setup for your app. It listens on `127.0.0.1` only and needs the access key shown there.

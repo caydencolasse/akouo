@@ -10,6 +10,7 @@ import { Dictation } from './dictation'
 import { startLog } from './log'
 import { exportSummary, makeSummary, summaryState } from './summary'
 import { learnFromEdit, openSamples, sampleStats } from './learn'
+import { dropQueue, shareInfo, startSharing } from './share'
 import type { ExportFormat } from '@shared/summary'
 import { applyHotkeys, silentShortcutOk, startCapture, stopCapture, type CaptureKind, hotkeyStatus, onHotkeyStatus, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
 import { cancelDownload, deleteModel, downloadModel, listModels, migrateModelFiles } from './models'
@@ -181,7 +182,11 @@ function updateTray(recording = false) {
 function registerIpc() {
   ipcMain.handle('settings:get', () => getSettings())
   ipcMain.handle('settings:update', (_e, patch: Partial<Settings>) => {
-    const next = updateSettings(patch)
+    const wasSharing = getSettings().silent.share
+    let next = updateSettings(patch)
+    // Sharing counts only clips made from the moment it's switched on.
+    if (next.silent.share && (!wasSharing || !next.silent.shareSince)) next = updateSettings({ silent: { ...next.silent, shareSince: Date.now() } })
+    if (wasSharing && !next.silent.share) dropQueue()
     const hotkeys = registerHotkeys(next)
     if ('launchAtLogin' in patch) app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
     if ('mcp' in patch) {
@@ -209,6 +214,7 @@ function registerIpc() {
     return { entry: updated, terms: learned.terms }
   })
   ipcMain.handle('learn:stats', () => sampleStats())
+  ipcMain.handle('share:info', () => shareInfo())
   ipcMain.handle('learn:open', () => openSamples())
   ipcMain.handle('history:recleanup', async (_e, id: string) => {
     const entry = getHistory().find((h) => h.id === id)
@@ -381,6 +387,8 @@ app.whenReady().then(async () => {
   const settings = getSettings()
   registerHotkeys(settings)
   onAccountChange((a) => broadcast('account:changed', a))
+  if (getSettings().silent.share && !getSettings().silent.shareSince) updateSettings({ silent: { ...getSettings().silent, shareSince: Date.now() } })
+  startSharing()
   startPlanChecks()
   startMcp()
 })

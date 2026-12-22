@@ -4,6 +4,7 @@ import { shell } from 'electron'
 import type { HistoryEntry } from '@shared/types'
 import { learnedTerms } from '@shared/learn'
 import { dataDir, getSettings, updateSettings } from './store'
+import { OFFICIAL } from './billing'
 
 // Lip-reading training data, kept only on this computer and only when "learn from my corrections"
 // is on: one folder per silent dictation with the clip, what akouo read, and your corrected text.
@@ -11,7 +12,9 @@ import { dataDir, getSettings, updateSettings } from './store'
 export const samplesDir = () => join(dataDir(), 'lipreading')
 
 export function saveSample(entry: HistoryEntry, clipPath: string, ext: string, cropped: boolean): void {
-  if (!getSettings().silent.learn) return
+  const s = getSettings()
+  // Kept when you learn from corrections, or (official app) while it waits to be shared.
+  if (!s.silent.learn && !(OFFICIAL && s.silent.share)) return
   const dir = join(samplesDir(), entry.id)
   mkdirSync(dir, { recursive: true })
   copyFileSync(clipPath, join(dir, `clip.${ext}`))

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Settings, StatusEvent } from '@shared/types'
 import { I18n, makeT, useT } from './i18n'
-import { AppContext, type Page } from './state'
+import { AppContext, useApp, type Page } from './state'
 import { Home } from './pages/Home'
 import { History } from './pages/History'
 import { Dictionary } from './pages/Dictionary'
 import { Models } from './pages/Models'
 import { Connections } from './pages/Connections'
-import { SettingsPage } from './pages/Settings'
+import { SettingsPage, openSettingsAt } from './pages/Settings'
+import { TERMS_VERSION, TRAINING_URL } from '@shared/terms'
 import { Icon } from './components/Icon'
 import { AkouoMark } from './components/AkouoMark'
 
@@ -71,6 +72,7 @@ export function App() {
             <StatusBadge />
           </aside>
           <main className="content">
+            <TermsNotice onSettings={() => { openSettingsAt('privacy'); setPage('settings') }} />
             {page === 'home' && <Home />}
             {page === 'history' && <History />}
             {page === 'dictionary' && <Dictionary />}
@@ -95,6 +97,42 @@ function StatusBadge() {
     <div className={`status status-${status.state}`} title={status.message ?? t(`state.${status.state}` as never)}>
       <span className="status-dot" />
       <span className="status-label">{t(`state.${status.state}` as never)}</span>
+    </div>
+  )
+}
+
+// Shown once in the official app: silent dictation clips help train akouo, and where to turn it off.
+function TermsNotice({ onSettings }: { onSettings: () => void }) {
+  const { settings, update } = useApp()
+  const [official, setOfficial] = useState(false)
+  useEffect(() => {
+    window.akouo.app.buildInfo().then((b) => setOfficial(b.official))
+  }, [])
+  if (!official || settings.termsSeen >= TERMS_VERSION) return null
+  const seen = () => update({ termsSeen: TERMS_VERSION })
+  return (
+    <div className="terms-notice" role="status">
+      <p>
+        <strong>Silent dictation helps train akouo.</strong> Under our Terms, clips you make with silent dictation are shared to train akouo’s own
+        lip-reading model. Your voice dictations, audio and history stay on this computer. You can turn sharing off anytime.
+      </p>
+      <div className="terms-notice-actions">
+        <button className="btn ghost small" onClick={() => window.akouo.app.openExternal(TRAINING_URL)}>
+          Read the terms
+        </button>
+        <button
+          className="btn ghost small"
+          onClick={() => {
+            seen()
+            onSettings()
+          }}
+        >
+          Turn off in Settings
+        </button>
+        <button className="btn small" onClick={seen}>
+          OK
+        </button>
+      </div>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { Icon } from '../components/Icon'
 import { Notice, Row, Select, Toggle } from '../components/ui'
 import { AccountSection, BillingSection } from '../components/Billing'
 import { McpSection } from '../components/McpPanel'
+import { TERMS_URL, TRAINING_URL } from '@shared/terms'
 
 export type SettingsSection = 'general' | 'system' | 'dictation' | 'silent' | 'mcp' | 'account' | 'billing' | 'privacy'
 
@@ -393,11 +394,21 @@ function PrivacySection() {
   const t = useT()
   const { settings: s, update } = useApp()
   const [learnStats, setLearnStats] = useState<{ clips: number; corrected: number } | null>(null)
+  const [share, setShare] = useState<{ official: boolean; installId: string | null } | null>(null)
   useEffect(() => {
     window.akouo.app.learnStats().then(setLearnStats)
+    window.akouo.app.shareInfo().then(setShare)
   }, [])
+  const sharing = !!share?.official && s.silent.share
   return (
-    <Section title="Data and Privacy" subtitle="Your dictations, audio and summaries stay on this computer. Text is sent only to the AI services you pick, with your own keys.">
+    <Section
+      title="Data and Privacy"
+      subtitle={
+        sharing
+          ? 'Your dictations, audio and summaries stay on this computer. Text goes only to the AI services you pick, with your own keys. Silent dictation clips are shared to train akouo (see below).'
+          : 'Your dictations, audio and summaries stay on this computer. Text is sent only to the AI services you pick, with your own keys.'
+      }
+    >
       <Group title="Dictation history">
         <Row label={t('set.historyLimit')}>
           <Select
@@ -428,6 +439,29 @@ function PrivacySection() {
           <Row label={t('silent.learnStats', { clips: learnStats.clips, corrected: learnStats.corrected })}>
             <button className="btn ghost small" onClick={() => window.akouo.app.openLearnFolder()}>
               {t('silent.openLearn')}
+            </button>
+          </Row>
+        )}
+      </Group>
+      <Group title="Help train akouo">
+        {share?.official ? (
+          <>
+            <Row
+              label="Help train akouo's lip reading"
+              hint="Sends each silent dictation clip, with what akouo read and your correction, to train akouo's own lip-reading model. Clips wait an hour so you can correct them first. Never your voice dictations, audio or history. Turning it off stops sharing right away."
+            >
+              <Toggle checked={s.silent.share} onChange={(share) => update({ silent: { ...s.silent, share } })} />
+            </Row>
+            <Row label="Terms of Service" hint={share.installId ? `Your install ID: ${share.installId}. Include it if you ask us to delete clips you shared.` : 'How shared clips are used, kept and deleted.'}>
+              <button className="btn ghost small" onClick={() => window.akouo.app.openExternal(TRAINING_URL)}>
+                Read the terms
+              </button>
+            </Row>
+          </>
+        ) : (
+          <Row label="Nothing is shared" hint="This copy of akouo was built from the source code, so it never sends clips to akouo.">
+            <button className="btn ghost small" onClick={() => window.akouo.app.openExternal(TERMS_URL)}>
+              Terms
             </button>
           </Row>
         )}

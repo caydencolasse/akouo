@@ -417,3 +417,9 @@ select {
 .code-block { margin: 0; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
 .port-input { width: 110px; }
 .btn svg { margin-right: 2px; }
+
+/* One-time note about the terms (official app) */
+.terms-notice { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0 0 18px; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.terms-notice p { margin: 0; flex: 1 1 360px; }
+.terms-notice strong { color: var(--text); }
+.terms-notice-actions { display: flex; gap: 8px; flex-wrap: wrap; }
