@@ -45,6 +45,7 @@ module.exports = handle(async (req, res) => {
     model: clean(s.model, 60),
     read: clean(s.read, 5000),
     corrected: clean(s.corrected, 5000),
+    practice: !!s.practice,
     cropped: !!s.cropped,
     durationMs: num(s.durationMs),
     appVersion: clean(b.appVersion, 20),

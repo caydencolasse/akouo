@@ -10,7 +10,8 @@ import { Icon } from '../components/Icon'
 import { Notice, Row, Select, Toggle } from '../components/ui'
 import { AccountSection, BillingSection } from '../components/Billing'
 import { McpSection } from '../components/McpPanel'
-import { TERMS_URL, TRAINING_URL } from '@shared/terms'
+import { PRIVACY_URL, TERMS_URL, TRAINING_URL } from '@shared/terms'
+import { Practice } from '../components/Practice'
 
 export type SettingsSection = 'general' | 'system' | 'dictation' | 'silent' | 'mcp' | 'account' | 'billing' | 'privacy'
 
@@ -313,6 +314,7 @@ function SilentSection({ go }: { go: (s: SettingsSection) => void }) {
     return ok
   }
   const model = silentModel(s.silent.model)
+  const [practising, setPractising] = useState(false)
   const keyName = model.provider === 'openai' ? 'ChatGPT (OpenAI)' : 'Claude (Anthropic)'
 
   return (
@@ -374,6 +376,12 @@ function SilentSection({ go }: { go: (s: SettingsSection) => void }) {
             </Row>
           </Group>
           <Group title="Learning">
+            <Row label={t('practice.title')} hint={t('practice.hint')}>
+              <button className="btn ghost small" onClick={() => setPractising(!practising)}>
+                {t(practising ? 'practice.close' : 'practice.open')}
+              </button>
+            </Row>
+            {practising && <Practice />}
             <Row label={t('silent.learn')} hint={t('silent.learnHint')}>
               <Toggle checked={s.silent.learn} onChange={(learn) => setSilent({ learn })} />
             </Row>
@@ -455,6 +463,11 @@ function PrivacySection() {
             <Row label="Terms of Service" hint={share.installId ? `Your install ID: ${share.installId}. Include it if you ask us to delete clips you shared.` : 'How shared clips are used, kept and deleted.'}>
               <button className="btn ghost small" onClick={() => window.akouo.app.openExternal(TRAINING_URL)}>
                 Read the terms
+              </button>
+            </Row>
+            <Row label="Privacy Policy" hint="What akouo collects, who it's shared with, and your rights.">
+              <button className="btn ghost small" onClick={() => window.akouo.app.openExternal(PRIVACY_URL)}>
+                Read the policy
               </button>
             </Row>
           </>

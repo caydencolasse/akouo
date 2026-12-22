@@ -180,3 +180,17 @@ export interface McpStatus {
   token: string
   error: string
 }
+
+// What happened to one practice clip. `read`, `wrong` and `words` are set when a model scored it.
+export interface PracticeResult {
+  saved: boolean
+  message?: string
+  read?: string | null
+  wrong?: number
+  words?: number
+}
+
+export interface PracticeState {
+  stats: { clips: number; seconds: number; done: string[]; scored: { clips: number; words: number; wrong: number } }
+  pool: string[]
+}

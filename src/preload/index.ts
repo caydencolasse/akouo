@@ -13,7 +13,9 @@ import type {
   StatusEvent,
   TestResult,
   AccountState,
-  McpStatus
+  McpStatus,
+  PracticeResult,
+  PracticeState
 } from '@shared/types'
 
 function on<T>(channel: string, cb: (payload: T) => void): () => void {
@@ -98,6 +100,11 @@ const api = {
     submit: (wav: Uint8Array, durationMs: number, level: number): Promise<HistoryEntry | null> =>
       ipcRenderer.invoke('recorder:audio', wav, durationMs, level),
     fail: (message: string): Promise<void> => ipcRenderer.invoke('recorder:error', message)
+  },
+  practice: {
+    state: (): Promise<PracticeState> => ipcRenderer.invoke('practice:state'),
+    save: (video: Uint8Array, mime: string, durationMs: number, cropped: boolean, frames: string[], sentence: string, score: boolean): Promise<PracticeResult> =>
+      ipcRenderer.invoke('practice:save', video, mime, durationMs, cropped, frames, sentence, score)
   },
   test: {
     ai: (provider: AiProviderId): Promise<TestResult> => ipcRenderer.invoke('test:ai', provider),

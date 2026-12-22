@@ -1,6 +1,6 @@
 // "Help train akouo's lip reading": in the official app, silent dictation clips are sent to akouo's
 // server to train its own lip-reading model. On by default, explained in the terms
-// (https://akouo-ai.vercel.app/terms#training) and switched off in Settings → Data and Privacy.
+// (https://www.akouo.ai/terms#training) and switched off in Settings → Data and Privacy.
 // Copies built from the source never share.
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -48,6 +48,7 @@ interface Sample {
   corrected: string | null
   cropped: boolean
   durationMs: number
+  practice?: boolean
   shared?: boolean
   skipped?: boolean
 }
@@ -85,7 +86,8 @@ export async function shareNow(): Promise<number> {
       if (!(made >= s.silent.shareSince) || Date.now() - made < WAIT) continue
       const ext = p.clip.split('.').pop() || 'webm'
       const data = readFileSync(p.clip)
-      const keepLocal = getSettings().silent.learn
+      // Practice clips stay: they're your practice record.
+      const keepLocal = getSettings().silent.learn || !!p.sample.practice
       if (data.byteLength > MAX_CLIP) {
         writeFileSync(p.file, JSON.stringify({ ...p.sample, skipped: true }, null, 2))
         continue
@@ -98,7 +100,7 @@ export async function shareNow(): Promise<number> {
           ext,
           clip: data.toString('base64'),
           appVersion: app.getVersion(),
-          sample: { id: p.sample.id, createdAt: p.sample.createdAt, language: p.sample.language, model: p.sample.model, read: p.sample.read, corrected: p.sample.corrected, cropped: p.sample.cropped, durationMs: p.sample.durationMs }
+          sample: { practice: !!p.sample.practice, id: p.sample.id, createdAt: p.sample.createdAt, language: p.sample.language, model: p.sample.model, read: p.sample.read, corrected: p.sample.corrected, cropped: p.sample.cropped, durationMs: p.sample.durationMs }
         }),
         signal: AbortSignal.timeout(60_000)
       })
@@ -120,7 +122,7 @@ export async function shareNow(): Promise<number> {
 /** Turning sharing off empties the queue of clips that were kept only to be shared. */
 export function dropQueue(): void {
   if (getSettings().silent.learn) return
-  for (const p of pending()) rmSync(p.dir, { recursive: true, force: true })
+  for (const p of pending()) if (!p.sample.practice) rmSync(p.dir, { recursive: true, force: true })
 }
 
 export function shareInfo(): { official: boolean; installId: string | null } {

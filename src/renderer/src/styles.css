@@ -423,3 +423,15 @@ select {
 .terms-notice p { margin: 0; flex: 1 1 360px; }
 .terms-notice strong { color: var(--text); }
 .terms-notice-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Practice for silent dictation */
+.practice { display: flex; flex-direction: column; gap: 12px; padding: 14px 0 16px; border-top: 1px solid var(--line); }
+.practice-stage { display: flex; align-items: center; gap: 18px; }
+.practice-cam { flex: none; width: 132px; height: 88px; border-radius: var(--radius-sm); object-fit: cover; transform: scaleX(-1); background: var(--surface-2); opacity: 0.35; }
+.practice-cam.on { opacity: 1; box-shadow: 0 0 0 2px var(--danger); }
+.practice-text { min-width: 0; }
+.practice-label { font-size: 12.5px; color: var(--text-2); }
+.practice-sentence { font: 600 20px/1.3 var(--font-ui); margin-top: 4px; }
+.practice .button-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.practice-score { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.practice-score small { display: block; color: var(--text-2); font-size: 12px; }
+.practice-stats { font-size: 12.5px; color: var(--text-2); }
