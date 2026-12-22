@@ -26,3 +26,5 @@ body { font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 
 .cam { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; transform: scaleX(-1); background: #222; border: 1.5px solid rgb(255 255 255 / 0.5); opacity: 0.4; }
 .cam.on { opacity: 1; }
 .pill-silent.pill-recording { padding-left: 6px; }
+.working { align-items: center; }
+.label.small.wait { margin-left: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }

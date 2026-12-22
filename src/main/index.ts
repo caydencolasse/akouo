@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { HistoryEntry, KeyName, Settings, StatusEvent } from '@shared/types'
 import { cleanup } from './cleanup'
 import { explainHttpError, joinUrl, testProvider } from './ai'
-import { appleStatus } from './apple'
+import { appleStatus, stopApple } from './apple'
 import { sttProvider, type AiProviderId } from '@shared/providers'
 import { Dictation } from './dictation'
 import { startLog } from './log'
@@ -392,6 +392,7 @@ app.on('before-quit', () => {
 app.on('will-quit', () => {
   shutdownHotkeys()
   stopMcp()
+  stopApple()
 })
 app.on('window-all-closed', () => {
   /* stay in the tray */

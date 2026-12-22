@@ -72,6 +72,22 @@ function Overlay() {
   }, [])
 
   const { state } = status
+  // How long akouo has been working on this one, so a long wait doesn't look stuck.
+  const working = state === 'transcribing' || state === 'cleaning'
+  const [since, setSince] = useState(0)
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (!working) return
+    setSince(Date.now())
+    const t = setInterval(() => tick((n) => n + 1), 1000)
+    return () => clearInterval(t)
+  }, [working])
+  const seconds = working && since ? Math.floor((Date.now() - since) / 1000) : 0
+  const waitLabel = status.silent
+    ? `${seconds >= 20 ? 'Still reading lips' : 'Reading lips'}… ${seconds}s`
+    : seconds >= 3
+      ? `${seconds >= 10 ? 'Still working' : 'Working'}… ${seconds}s`
+      : ''
   // Keeps the preview attached when the pill re-renders.
   useEffect(() => {
     if (preview.current && camera.current.stream && preview.current.srcObject !== camera.current.stream) preview.current.srcObject = camera.current.stream
@@ -91,11 +107,12 @@ function Overlay() {
           ))}
         </div>
       )}
-      {(state === 'transcribing' || state === 'cleaning') && (
+      {working && (
         <div className="working">
           <span className="dot" />
           <span className="dot" />
           <span className="dot" />
+          {(waitLabel || status.message) && <span className="label small wait">{status.message ? `${status.message} ${seconds}s` : waitLabel}</span>}
         </div>
       )}
       {state === 'done' && <div className="label">✓ {(status.text ?? '').slice(0, 26)}{(status.text ?? '').length > 26 ? '…' : ''}</div>}

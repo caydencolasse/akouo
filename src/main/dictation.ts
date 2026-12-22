@@ -3,7 +3,7 @@ import { rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DictationState, HistoryEntry, StatusEvent } from '@shared/types'
-import { cleanup } from './cleanup'
+import { cleanup, cleanupPrompt } from './cleanup'
 import { setCancelKey } from './hotkeys'
 import { pasteText } from './paste'
 import { addHistory, audioDir, getHistory, getSettings } from './store'
@@ -14,6 +14,7 @@ import { basicCleanup } from '@shared/text'
 import { isSilentCommand } from '@shared/keys'
 import { canDictate, canSilent, recordUsage } from './billing'
 import { countWords } from '@shared/plans'
+import { appleWarm } from './apple'
 
 export interface DictationHooks {
   broadcast: (event: StatusEvent) => void
@@ -102,6 +103,8 @@ export class Dictation {
     this.hooks.sendToRecorder('recorder:start', { microphoneId: s.microphoneId, playSounds: s.playSounds })
     setCancelKey(true, () => this.cancel())
     this.set('recording')
+    // While you talk, load Apple's model so the cleanup is ready the moment you stop.
+    if (s.cleanupMode === 'ai' && s.ai.provider === 'apple') appleWarm(cleanupPrompt(s))
     // Never record forever if a key-up is missed.
     this.safetyTimer = setTimeout(() => this.state === 'recording' && this.stop(), 10 * 60_000)
   }
@@ -247,7 +250,7 @@ export class Dictation {
         .slice(0, 4)
         .reverse()
         .map((e) => e.text.slice(0, 300))
-      const raw = await lipRead(settings, path, mime, { cropped, recent, frames, durationMs })
+      const raw = await lipRead(settings, path, mime, { cropped, recent, frames, durationMs, onSlow: (message) => this.set('transcribing', { message }) })
       if (!raw) {
         this.silent = false
         this.set('idle', { message: 'Couldn’t read any words' })

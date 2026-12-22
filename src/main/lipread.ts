@@ -16,7 +16,11 @@ export interface LipReadContext {
   recent?: string[] // things the person dictated shortly before, oldest first
   frames?: string[] // JPEG stills (base64), 5 per second, for models that read frames
   durationMs?: number
+  onSlow?: (message: string) => void // told when akouo switches to a faster reading
 }
+
+// "Most accurate" lets Astra think as long as it likes. Past this, akouo asks again in Fast mode.
+export const ACCURATE_PATIENCE_MS = 30_000
 
 export function lipReadPrompt(spokenLanguage: string, vocabulary: string[], ctx: LipReadContext = {}): string {
   const lang = spokenLanguage === 'auto' ? '' : ` They are speaking ${languageName(spokenLanguage)}.`
@@ -138,29 +142,40 @@ async function lipReadAstra(settings: Settings, videoPath: string, mime: string,
         }
       ]
     }
-    const ask = async () => {
+    const ask = async (timeoutMs = 180_000): Promise<Response | null> => {
       try {
         return await fetch(`${API}/responses`, {
           method: 'POST',
           headers: { ...auth, 'content-type': 'application/json' },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(180_000)
+          signal: AbortSignal.timeout(timeoutMs)
         })
       } catch (e) {
+        if (timeoutMs < 180_000 && (e as Error).name === 'TimeoutError') return null
         throw new AiError(`GPT-6.3 Astra didn't answer in time (${(e as Error).message}). Try a shorter clip.`)
       }
     }
     const t0 = Date.now()
-    res = await ask()
+    const patient = !speed.tier
+    let answer = await ask(patient ? ACCURATE_PATIENCE_MS : undefined)
+    if (!answer) {
+      // Taking too long: ask again the fast way.
+      console.log(`[silent] still reading after ${ACCURATE_PATIENCE_MS / 1000}s, asking again in Fast mode`)
+      ctx.onSlow?.('Taking a while… trying the faster reading')
+      body.reasoning = { effort: SPEED.balanced.effort }
+      body.service_tier = SPEED.balanced.tier
+      answer = await ask()
+    }
+    res = answer!
     if (res.status === 400 && body.service_tier) {
       // Fast mode isn't on for every OpenAI project: ask again at the standard speed.
       const err = await res.text()
       if (!/service_tier|fast/i.test(err)) throw new AiError(explainHttpError('GPT-6.3 Astra', 400, err), 400)
       delete body.service_tier
-      res = await ask()
+      res = (await ask())!
     }
     if (!res.ok) throw new AiError(explainHttpError('GPT-6.3 Astra', res.status, await res.text()), res.status)
-    console.log(`[silent] Astra answered in ${((Date.now() - t0) / 1000).toFixed(1)}s (${settings.silent.speed}${body.service_tier ? ', fast mode' : ''})`)
+    console.log(`[silent] Astra answered in ${((Date.now() - t0) / 1000).toFixed(1)}s (${settings.silent.speed}${body.service_tier ? ', fast mode' : ''}${patient && body.service_tier ? ', after switching' : ''})`)
     const text = responseText(await res.json()).trim()
     return text.includes(NOTHING_SAID) ? '' : text
   } finally {

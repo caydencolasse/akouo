@@ -12,15 +12,27 @@ export interface CleanupResult {
 // off   = exactly what was said
 // basic = offline rules (fillers, spacing, capitals, dictionary, "new line")
 // ai    = basic rules, then the AI service picked in Connections
-export async function cleanup(settings: Settings, raw: string, language: string): Promise<CleanupResult> {
-  if (settings.cleanupMode === 'off') return { text: raw.trim() }
-  const basic = basicCleanup(raw, language, settings.replacements)
-  if (settings.cleanupMode !== 'ai' || !basic) return { text: basic }
-  const system = buildCleanupPrompt({
+export function cleanupPrompt(settings: Settings): string {
+  return buildCleanupPrompt({
     customPrompt: settings.ai.customPrompt,
     vocabulary: settings.vocabulary,
     outputLanguage: settings.outputLanguage
   })
+}
+
+// A word or three ("Sounds good.", "Thanks!") needs no AI: the basic rules are instant.
+// (Translating into another language still needs the AI.)
+export function needsAi(settings: Settings, basic: string): boolean {
+  if (settings.cleanupMode !== 'ai' || !basic) return false
+  const translating = settings.outputLanguage && settings.outputLanguage !== 'same'
+  return translating || basic.split(/\s+/).length > 3
+}
+
+export async function cleanup(settings: Settings, raw: string, language: string): Promise<CleanupResult> {
+  if (settings.cleanupMode === 'off') return { text: raw.trim() }
+  const basic = basicCleanup(raw, language, settings.replacements)
+  if (!needsAi(settings, basic)) return { text: basic }
+  const system = cleanupPrompt(settings)
   try {
     const clean = sanitizeModelOutput(await chat(settings, settings.ai.provider, system, `<dictation>\n${basic}\n</dictation>`))
     // A model that answers instead of editing tends to write far more than was said.
