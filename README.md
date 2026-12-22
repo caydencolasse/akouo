@@ -92,6 +92,7 @@ Installers land in `dist/`. GitHub also builds the Mac installer on every push (
 | `src/renderer/` | The UI (React): Home, History, Dictionary, Models, Connections, Settings, and the recording pill (`overlay.tsx`, `recorder.ts`) |
 | `src/shared/` | Code used on both sides: settings, languages, model list, text cleanup, WAV encoding |
 | `tests/` | Unit tests (`npm test`) |
+| `training/` | Builds lip-reading training data for akouo's own silent dictation model, and the plan for training it ([read more](training/README.md)) |
 
 **Your data** lives in the app's data folder (Settings → Open data folder): `settings.json`, `history.json`, downloaded models, and `secrets.json` with any API keys, encrypted with your system keychain. Audio is deleted right after transcription unless you turn on **Keep audio recordings**.
 

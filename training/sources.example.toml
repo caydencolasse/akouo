@@ -1,0 +1,33 @@
+# Where akouo-lips looks for videos. Copy to sources.toml and edit.
+#
+# licence = "auto" (the default for YouTube) reads each video's own licence. Only videos their
+# owner marked Creative Commons (CC BY) count as "open"; everything else is skipped.
+
+# A YouTube search, limited to Creative Commons videos (that is what the sp=... part does).
+[[source]]
+name = "cc-talks"
+kind = "youtube"
+url = "https://www.youtube.com/results?search_query=talk+interview&sp=EgIwAQ%253D%253D"
+language = "en"
+limit = 50
+
+# A channel or playlist works the same way:
+# [[source]]
+# name = "some-channel"
+# kind = "youtube"
+# url = "https://www.youtube.com/@channel/videos"
+
+# TED talks are CC BY-NC-ND: non-commercial, no derivatives. Saying so here keeps them out of
+# anything built with the default --use open. They are only downloaded with --use open,research.
+# [[source]]
+# name = "ted"
+# kind = "youtube"
+# url = "https://www.youtube.com/@TED/videos"
+# licence = "cc-by-nc-nd"
+
+# Videos you recorded or have written permission to use: name.mp4 with name.vtt captions beside it.
+# [[source]]
+# name = "recorded"
+# kind = "folder"
+# path = "~/Videos/akouo-recordings"
+# licence = "own"        # or "permission"
