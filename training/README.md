@@ -108,17 +108,23 @@ Words that come from speech alone carry the speech model's mistakes into the tra
 
 ### Your own clips
 
-In akouo, turn on **learn from my corrections**. Each silent dictation is then kept on your
-computer, and fixing its text in History records the right words. Settings → Open data folder
-shows the `lipreading` folder.
+akouo keeps two kinds of clip on your computer, in the `lipreading` folder of its data folder
+(Settings → Data and Privacy):
+
+- **Practice clips.** Settings → Silent dictation → Practice shows a sentence; you mouth it and
+  press Done. The words are known for certain. Sentences come from your own dictations, plus a
+  built-in English set. Turn on "Have the model read each clip" to see how many words today's
+  model gets right; that uses one silent dictation per clip.
+- **Corrected dictations.** With **learn from my corrections** on, each silent dictation is kept,
+  and fixing its text in History records the right words.
 
 ```bash
 .venv/bin/akouo-lips my-score ~/path/to/lipreading   # how well akouo reads your lips today
-.venv/bin/akouo-lips my-clips ~/path/to/lipreading   # add your corrected clips to the dataset
+.venv/bin/akouo-lips my-clips ~/path/to/lipreading   # add these clips to the dataset
 ```
 
-`my-score` is the number to beat. It counts only clips you corrected, so correct the right ones too
-(edit and save without changes does not count yet; see Next steps).
+`my-score` is the number to beat. It counts clips that a model read and whose right words are
+known: practice clips recorded with the score switch on, and dictations you corrected.
 
 ### Training
 
@@ -153,12 +159,14 @@ Score any model on the held-out test clips (people it never saw in training):
   tested from the cloud machine this was built on.
 - Not yet run on real talking video: the "lips move with the sound" threshold (0.3) is a starting
   value. Check the first batch by eye and adjust `--min-speaking`.
+- The practice screen was run in the real app with a stand-in camera: it recorded, saved the clip
+  with its sentence, and `my-clips` read it. Scoring a clip with a model was not run (it needs an
+  API key).
 - No model has been trained.
 
 ## Next steps
 
 1. Run `find`, `download` and `prepare` on a first 10 hours and look at the clips.
-2. Add a practice screen to akouo: mouth sentences shown on screen. It gives a test set with known
-   words and each user's adaptation clips.
+2. Record a few minutes of practice clips in akouo, with the score switch on, for a baseline.
 3. Train a first model on open data, score it with `score` and `my-score`.
 4. Run it inside akouo with a text model choosing between its readings.

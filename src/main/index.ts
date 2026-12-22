@@ -1,7 +1,11 @@
 import { BrowserWindow, Menu, Tray, app, clipboard, dialog, globalShortcut, ipcMain, nativeImage, screen, session, shell, systemPreferences } from 'electron'
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { HistoryEntry, KeyName, Settings, StatusEvent } from '@shared/types'
+import { randomUUID } from 'node:crypto'
+import type { HistoryEntry, KeyName, PracticeResult, Settings, StatusEvent } from '@shared/types'
+import { practicePool, wordsWrong } from '@shared/practice'
+import { lipRead } from './lipread'
 import { cleanup } from './cleanup'
 import { explainHttpError, joinUrl, testProvider } from './ai'
 import { appleStatus, stopApple } from './apple'
@@ -9,7 +13,7 @@ import { sttProvider, type AiProviderId } from '@shared/providers'
 import { Dictation } from './dictation'
 import { startLog } from './log'
 import { exportSummary, makeSummary, summaryState } from './summary'
-import { learnFromEdit, openSamples, sampleStats } from './learn'
+import { learnFromEdit, openSamples, practiceStats, sampleStats, savePractice } from './learn'
 import type { ExportFormat } from '@shared/summary'
 import { applyHotkeys, silentShortcutOk, startCapture, stopCapture, type CaptureKind, hotkeyStatus, onHotkeyStatus, pushToTalkAvailable, shutdownHotkeys } from './hotkeys'
 import { cancelDownload, deleteModel, downloadModel, listModels, migrateModelFiles } from './models'
@@ -26,7 +30,7 @@ import {
 } from './store'
 import { modelPath, engineBinary } from './transcribe'
 import { engineVersion } from './transcribe/engine'
-import { OFFICIAL, accountState, checkout, onAccountChange, openPortal, refreshPlan, signInStart, signInVerify, signOut, startPlanChecks } from './billing'
+import { OFFICIAL, accountState, canSilent, checkout, onAccountChange, openPortal, recordUsage, refreshPlan, signInStart, signInVerify, signOut, startPlanChecks } from './billing'
 import { mcpStatus, resetMcpToken, restartMcp, startMcp, stopMcp } from './mcp'
 
 // Lets the floating pill find your face, so silent dictation records a close-up of your mouth.
@@ -144,6 +148,39 @@ function registerHotkeys(settings: Settings) {
   })
 }
 
+// Keeps one practice clip. With `score`, the current silent dictation model reads it first, so you
+// see how many words it got right; that counts as one silent dictation.
+async function practiceClip(video: Buffer, mime: string, durationMs: number, cropped: boolean, frames: string[], sentence: string, score: boolean): Promise<PracticeResult> {
+  if (!sentence.trim() || durationMs < 600 || video.byteLength < 2000) return { saved: false, message: 'That was too short. Mouth the whole sentence, then press Done.' }
+  const settings = getSettings()
+  const id = randomUUID()
+  const ext = mime.includes('mp4') ? 'mp4' : 'webm'
+  const path = join(tmpdir(), `akouo-practice-${id}.${ext}`)
+  writeFileSync(path, video)
+  try {
+    let read: string | null = null
+    let message: string | undefined
+    if (score) {
+      const allowed = canSilent()
+      if (!allowed.ok) message = allowed.message
+      else {
+        try {
+          read = await lipRead(settings, path, mime, { cropped, frames, durationMs })
+          recordUsage('silent', 1)
+        } catch (e) {
+          message = (e as Error).message
+        }
+      }
+    }
+    savePractice({ id, clipPath: path, ext, cropped, durationMs, sentence, language: settings.spokenLanguage, model: settings.silent.model, read })
+    return { saved: true, read, message, ...(read === null ? {} : wordsWrong(sentence, read)) }
+  } catch (e) {
+    return { saved: false, message: `Couldn't keep the clip: ${(e as Error).message}` }
+  } finally {
+    rmSync(path, { force: true })
+  }
+}
+
 async function prepareCamera(): Promise<boolean> {
   if (process.platform !== 'darwin') return true
   if (systemPreferences.getMediaAccessStatus('camera') === 'granted') return true
@@ -210,6 +247,15 @@ function registerIpc() {
   })
   ipcMain.handle('learn:stats', () => sampleStats())
   ipcMain.handle('learn:open', () => openSamples())
+  // Practice: sentences to mouth, and the clips kept with their known words.
+  ipcMain.handle('practice:state', () => {
+    const s = getSettings()
+    const dictated = getHistory().filter((h) => !h.error && h.text).slice(0, 200).map((h) => h.text)
+    return { stats: practiceStats(), pool: practicePool(dictated, s.spokenLanguage) }
+  })
+  ipcMain.handle('practice:save', (_e, video: Uint8Array, mime: string, durationMs: number, cropped: boolean, frames: string[], sentence: string, score: boolean) =>
+    practiceClip(Buffer.from(video), String(mime), Number(durationMs), !!cropped, Array.isArray(frames) ? frames.filter((f) => typeof f === 'string') : [], String(sentence).slice(0, 300), !!score)
+  )
   ipcMain.handle('history:recleanup', async (_e, id: string) => {
     const entry = getHistory().find((h) => h.id === id)
     if (!entry || !entry.rawText) return entry

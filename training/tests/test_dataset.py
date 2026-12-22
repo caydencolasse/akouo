@@ -74,6 +74,7 @@ def test_scoring_your_own_clips(tmp_path: Path):
     sample(1, "send the report by new tomorrow", "Send the report by noon tomorrow.")
     sample(2, "hello there", "Hello there")
     sample(3, "something", None)
+    sample(4, None, "A practice sentence nobody read.", model="practice")
     result = akouo.score(tmp_path)
-    assert result["clips"] == 3 and result["not corrected (can't be scored)"] == 1
+    assert result["clips"] == 4 and result["can't be scored (not corrected, or not read by a model)"] == 2 and "practice" not in result["models"]
     assert result["models"]["gpt-6.3-astra"] == {"clips": 2, "words": 8, "words wrong %": 12.5}

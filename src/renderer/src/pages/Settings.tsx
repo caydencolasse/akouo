@@ -10,6 +10,7 @@ import { Icon } from '../components/Icon'
 import { Notice, Row, Select, Toggle } from '../components/ui'
 import { AccountSection, BillingSection } from '../components/Billing'
 import { McpSection } from '../components/McpPanel'
+import { Practice } from '../components/Practice'
 
 export type SettingsSection = 'general' | 'system' | 'dictation' | 'silent' | 'mcp' | 'account' | 'billing' | 'privacy'
 
@@ -312,6 +313,7 @@ function SilentSection({ go }: { go: (s: SettingsSection) => void }) {
     return ok
   }
   const model = silentModel(s.silent.model)
+  const [practising, setPractising] = useState(false)
   const keyName = model.provider === 'openai' ? 'ChatGPT (OpenAI)' : 'Claude (Anthropic)'
 
   return (
@@ -373,6 +375,12 @@ function SilentSection({ go }: { go: (s: SettingsSection) => void }) {
             </Row>
           </Group>
           <Group title="Learning">
+            <Row label={t('practice.title')} hint={t('practice.hint')}>
+              <button className="btn ghost small" onClick={() => setPractising(!practising)}>
+                {t(practising ? 'practice.close' : 'practice.open')}
+              </button>
+            </Row>
+            {practising && <Practice />}
             <Row label={t('silent.learn')} hint={t('silent.learnHint')}>
               <Toggle checked={s.silent.learn} onChange={(learn) => setSilent({ learn })} />
             </Row>

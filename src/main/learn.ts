@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { shell } from 'electron'
 import type { HistoryEntry } from '@shared/types'
 import { learnedTerms } from '@shared/learn'
+import { wordsWrong } from '@shared/practice'
 import { dataDir, getSettings, updateSettings } from './store'
 
 // Lip-reading training data, kept only on this computer and only when "learn from my corrections"
@@ -23,6 +24,57 @@ export function saveSample(entry: HistoryEntry, clipPath: string, ext: string, c
       2
     )
   )
+}
+
+// A practice clip: you mouthed a sentence akouo showed you, so its words are known for certain.
+// Kept whenever you practise, whether or not "learn from my corrections" is on. `read` is what the
+// current model made of it, when you asked for a score.
+export function savePractice(o: { id: string; clipPath: string; ext: string; cropped: boolean; durationMs: number; sentence: string; language: string; model: string; read: string | null }): void {
+  const dir = join(samplesDir(), `practice-${o.id}`)
+  mkdirSync(dir, { recursive: true })
+  copyFileSync(o.clipPath, join(dir, `clip.${o.ext}`))
+  writeFileSync(
+    join(dir, 'sample.json'),
+    JSON.stringify(
+      { id: `practice-${o.id}`, createdAt: new Date().toISOString(), language: o.language, model: o.read === null ? 'practice' : o.model, practice: true, read: o.read, text: o.sentence, corrected: o.sentence, cropped: o.cropped, durationMs: Math.round(o.durationMs) },
+      null,
+      2
+    )
+  )
+}
+
+export interface PracticeStats {
+  clips: number
+  seconds: number
+  done: string[] // sentences practised, oldest first
+  scored: { clips: number; words: number; wrong: number } // the clips a model has read
+}
+
+export function practiceStats(): PracticeStats {
+  const out: PracticeStats = { clips: 0, seconds: 0, done: [], scored: { clips: 0, words: 0, wrong: 0 } }
+  const dir = samplesDir()
+  if (!existsSync(dir)) return out
+  const found: { at: string; text: string }[] = []
+  for (const id of readdirSync(dir)) {
+    const f = join(dir, id, 'sample.json')
+    if (!id.startsWith('practice-') || !existsSync(f)) continue
+    try {
+      const s = JSON.parse(readFileSync(f, 'utf8'))
+      out.clips++
+      out.seconds += (s.durationMs ?? 0) / 1000
+      found.push({ at: s.createdAt ?? '', text: s.corrected })
+      if (typeof s.read === 'string') {
+        const w = wordsWrong(s.corrected, s.read)
+        out.scored.clips++
+        out.scored.words += w.words
+        out.scored.wrong += Math.min(w.wrong, w.words)
+      }
+    } catch {
+      /* skip */
+    }
+  }
+  out.done = found.sort((a, b) => a.at.localeCompare(b.at)).map((f) => f.text)
+  return out
 }
 
 export interface LearnResult {

@@ -1,7 +1,9 @@
 """Your own silent dictations, kept by akouo when "learn from my corrections" is on.
 
 Each is a folder with clip.mp4 (or .webm) and sample.json: what the model read, the text that was
-pasted, and your corrected text if you edited it in History. Corrected clips are the best training
+pasted, and your corrected text if you edited it in History. Practice clips (Settings, Silent
+dictation, Practice) are kept the same way, with the sentence you were shown as the corrected text.
+Corrected clips are the best training
 and test data there is: your face, your camera, real silent dictation, and words a person checked.
 """
 import json
@@ -27,15 +29,15 @@ def score(folder: Path) -> dict:
     total = unchecked = 0
     for _, s in samples(folder):
         total += 1
-        if not s.get("corrected"):
-            unchecked += 1
+        if not s.get("corrected") or not isinstance(s.get("read"), str):
+            unchecked += 1  # never corrected, or a practice clip no model has read
             continue
         wrong, words = word_errors(s["corrected"], s.get("read") or "")
         m = by_model.setdefault(s.get("model", "unknown"), [0, 0, 0])
         m[0] += wrong
         m[1] += words
         m[2] += 1
-    return {"clips": total, "not corrected (can't be scored)": unchecked,
+    return {"clips": total, "can't be scored (not corrected, or not read by a model)": unchecked,
             "models": {name: {"clips": n, "words": words, "words wrong %": round(100 * wrong / max(words, 1), 1)} for name, (wrong, words, n) in by_model.items()}}
 
 
