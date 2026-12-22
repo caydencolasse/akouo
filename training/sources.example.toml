@@ -25,7 +25,8 @@ limit = 50
 # url = "https://www.youtube.com/@TED/videos"
 # licence = "cc-by-nc-nd"
 
-# Videos you recorded or have written permission to use: name.mp4 with name.vtt captions beside it.
+# Videos you recorded or have written permission to use: name.mp4, with name.vtt captions beside it
+# if you have them (without captions, run the label step).
 # [[source]]
 # name = "recorded"
 # kind = "folder"

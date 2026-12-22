@@ -4,23 +4,35 @@ from pathlib import Path
 
 import numpy as np
 
-from . import media, mouth
+from . import label, media, mouth
 from .captions import Cue, parse_vtt, utterances
 from .licences import licence_class
 from .segment import Rules, choose
 from .text import normalise
 
 
-def prepare_video(video: Path, lines: list[Cue], meta: dict, out: Path, model: Path, rules: Rules = Rules()) -> tuple[list[dict], dict[str, int]]:
+def prepare_video(video: Path, lines: list[Cue], meta: dict, out: Path, model: Path, rules: Rules = Rules(),
+                  heard: list | None = None, min_agreement: float = 0.8) -> tuple[list[dict], dict[str, int]]:
     """Writes clips/<video id>/<start>.mp4 (+ .wav) under `out`. Returns the clips and why others were dropped.
 
     `meta` needs: id, licence, and for credit: url, title, channel. `speaker` keeps one person's
     clips together when the data is split; it defaults to the channel.
+
+    `heard` is what speech recognition made of the sound (see label.py). When given alongside
+    captions, a moment is kept only if at least `min_agreement` of its caption words were heard.
     """
     tr = mouth.track(media.frames(video), model)
     sound = media.audio(video)
     loud = media.loudness(sound, len(tr)) if len(sound) else None
     picks, dropped = choose(tr, lines, loud, rules)
+    if heard is not None and meta.get("labels") != "speech":
+        for pick in picks:
+            said = label.heard_between(heard, pick["first"] / media.FPS, pick["last"] / media.FPS)
+            pick["agreement"] = round(label.agreement(pick["text"], said), 2)
+        off = [p for p in picks if p["agreement"] < min_agreement]
+        if off:
+            dropped["captions don't match what was said"] = len(off)
+        picks = [p for p in picks if p["agreement"] >= min_agreement]
     if not picks:
         return [], dropped
 
@@ -53,7 +65,8 @@ def prepare_video(video: Path, lines: list[Cue], meta: dict, out: Path, model: P
             "text": normalise(pick["text"]),
             "written": pick["text"],
             "language": meta.get("language", "en"),
-            "labels": meta.get("labels", "captions"),
+            "labels": meta.get("labels", "captions") + (" checked by speech" if "agreement" in pick else ""),
+            "agreement": pick.get("agreement"),
             "speaking": pick["speaking"],
             "eyes_px": pick["eyes_px"],
             "yaw": pick["yaw"],
@@ -68,8 +81,9 @@ def prepare_video(video: Path, lines: list[Cue], meta: dict, out: Path, model: P
     return clips, dropped
 
 
-def prepare_folder(raw: Path, out: Path, model: Path, rules: Rules = Rules(), log=print) -> dict:
-    """Prepares every raw/<id>/ that has video.mp4, captions.vtt and meta.json. Safe to run again."""
+def prepare_folder(raw: Path, out: Path, model: Path, rules: Rules = Rules(), min_agreement: float = 0.8, log=print) -> dict:
+    """Prepares every raw/<id>/ that has video.mp4, meta.json and words: captions.vtt, heard.json
+    (from the label step), or both. Safe to run again."""
     manifest = out / "manifest.jsonl"
     done = {json.loads(line)["video"] for line in manifest.open()} if manifest.exists() else set()
     seen = out / "prepared.txt"
@@ -77,11 +91,18 @@ def prepare_folder(raw: Path, out: Path, model: Path, rules: Rules = Rules(), lo
     total = {"videos": 0, "clips": 0, "hours": 0.0, "dropped": {}}
     for folder in sorted(p for p in raw.iterdir() if p.is_dir()):
         video, subs, info = folder / "video.mp4", folder / "captions.vtt", folder / "meta.json"
-        if folder.name in done or not (video.exists() and subs.exists() and info.exists()):
+        if folder.name in done or not (video.exists() and info.exists()):
             continue
         meta = json.loads(info.read_text())
-        lines = utterances(parse_vtt(subs.read_text(encoding="utf-8", errors="replace")))
-        clips, dropped = prepare_video(video, lines, meta, out, model, rules)
+        heard = label.read_heard(folder)
+        if subs.exists():
+            lines = utterances(parse_vtt(subs.read_text(encoding="utf-8", errors="replace")))
+        elif heard is not None:
+            lines, meta = label.lines(heard), {**meta, "labels": "speech"}
+        else:
+            log(f"{folder.name}: no captions; run the label step first")
+            continue
+        clips, dropped = prepare_video(video, lines, meta, out, model, rules, heard, min_agreement)
         with manifest.open("a") as f:
             for clip in clips:
                 f.write(json.dumps(clip, ensure_ascii=False) + "\n")

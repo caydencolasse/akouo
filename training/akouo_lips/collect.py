@@ -4,7 +4,7 @@ Sources are listed in a TOML file (see sources.example.toml). Three kinds:
 
   youtube  a channel, playlist, search or single video. With licence = "auto" each video's own
            licence is read from YouTube, so only Creative Commons (CC BY) videos pass as "open".
-  folder   videos already on disk: <name>.mp4 with <name>.vtt captions beside it.
+  folder   videos already on disk: <name>.mp4, with <name>.vtt captions beside it if you have them.
   akouo    the clips akouo itself keeps when "learn from my corrections" is on.
 """
 import json
@@ -84,11 +84,11 @@ def usable(video: dict, use: set[str], captions: set[str]) -> bool:
 
 
 def download(video: dict, raw: Path) -> bool:
-    """Saves raw/<id>/video.mp4, captions.vtt and meta.json (at most 720p; that is plenty for a mouth)."""
+    """Saves raw/<id>/video.mp4, captions.vtt (if the video has captions) and meta.json. At most 720p: plenty for a mouth."""
     from yt_dlp import YoutubeDL
 
     folder = raw / video["id"]
-    if (folder / "video.mp4").exists() and (folder / "captions.vtt").exists():
+    if (folder / "video.mp4").exists() and (folder / "meta.json").exists():
         return True
     folder.mkdir(parents=True, exist_ok=True)
     lang = video["language"]
@@ -105,29 +105,29 @@ def download(video: dict, raw: Path) -> bool:
     with YoutubeDL(options) as ydl:
         ydl.download([video["url"]])
     subs = sorted(folder.glob("video.*.vtt"))
-    if not subs or not (folder / "video.mp4").exists():
+    if not (folder / "video.mp4").exists() or (not subs and video["captions"] != "none"):
         return False
-    subs[0].rename(folder / "captions.vtt")
-    labels = "captions" if video["captions"] == "written" else "automatic captions"
+    if subs:
+        subs[0].rename(folder / "captions.vtt")
+    labels = {"written": "captions", "automatic": "automatic captions", "none": "speech"}[video["captions"]]
     (folder / "meta.json").write_text(json.dumps({**video, "labels": labels}, ensure_ascii=False, indent=2))
     return True
 
 
 def take_folder(source: dict, raw: Path) -> int:
-    """Copies your own videos (<name>.mp4 + <name>.vtt) into raw/ with the licence you gave."""
+    """Copies your own videos into raw/ with the licence you gave. <name>.vtt captions beside a video are optional."""
     n = 0
     for video in sorted(Path(source["path"]).expanduser().glob("*.mp4")):
         subs = video.with_suffix(".vtt")
-        if not subs.exists():
-            continue
         vid = f"{source['name']}-{video.stem}"
         folder = raw / vid
         folder.mkdir(parents=True, exist_ok=True)
         if not (folder / "video.mp4").exists():
             shutil.copyfile(video, folder / "video.mp4")
-        shutil.copyfile(subs, folder / "captions.vtt")
+        if subs.exists():
+            shutil.copyfile(subs, folder / "captions.vtt")
         meta = {"id": vid, "title": video.stem, "channel": source.get("speaker", source["name"]), "licence": source["licence"],
-                "language": source["language"], "source": source["name"], "labels": "captions"}
+                "language": source["language"], "source": source["name"], "labels": "captions" if subs.exists() else "speech"}
         (folder / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2))
         n += 1
     return n

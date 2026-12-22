@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from . import akouo, collect, dataset, mouth
+from . import akouo, collect, dataset, label, mouth
 from .prepare import prepare_folder
 from .score import score
 from .segment import Rules
@@ -20,11 +20,16 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("download", help="download the videos you may use")
     s.add_argument("sources", type=Path)
     s.add_argument("--use", default="open", help="open (default), or open,research for experiments that never ship")
-    s.add_argument("--captions", default="written", help="written (default), or written,automatic")
+    s.add_argument("--captions", default="written", help="written (default); add automatic and none to take more, e.g. written,automatic,none")
     s.add_argument("--max-hours", type=float, default=10)
+
+    s = sub.add_parser("label", help="listen to the downloaded videos and write down the words (needs the label extra)")
+    s.add_argument("--model", default="small", help="Whisper model: small (default), medium, large-v3 (most accurate, wants a graphics card)")
+    s.add_argument("--device", default="auto")
 
     s = sub.add_parser("prepare", help="cut the downloaded videos into mouth close-ups with their words")
     s.add_argument("--min-speaking", type=float, default=Rules.min_speaking)
+    s.add_argument("--min-agreement", type=float, default=0.8, help="share of caption words that must also be heard (after the label step)")
 
     s = sub.add_parser("my-clips", help="add your own akouo silent dictations (the lipreading folder in akouo's data)")
     s.add_argument("folder", type=Path)
@@ -73,8 +78,10 @@ def main(argv: list[str] | None = None) -> None:
             ok = collect.download(v, raw)
             print(f"  {'saved' if ok else 'no captions came with'} {v['id']}  {v['title'][:60]}")
             budget -= v["seconds"] if ok else 0
+    elif a.cmd == "label":
+        print(f"listened to {label.label_folder(raw, a.model, a.device)} videos")
     elif a.cmd == "prepare":
-        show(prepare_folder(raw, data, mouth.model_path(data / "models"), Rules(min_speaking=a.min_speaking)))
+        show(prepare_folder(raw, data, mouth.model_path(data / "models"), Rules(min_speaking=a.min_speaking), a.min_agreement))
     elif a.cmd == "my-clips":
         clips = akouo.take(a.folder, data, mouth.model_path(data / "models"), unchecked=a.unchecked)
         have = {c["id"] for c in dataset.load(manifest)} if manifest.exists() else set()

@@ -125,3 +125,41 @@ def test_your_own_akouo_clips(video: Path, tmp_path: Path):
     (c,) = dataset.load(data / "manifest.jsonl")
     assert c["text"] == "the quick brown fox" and c["labels"] == "typed" and c["licence"] == "own" and c["frames"] == 100
     assert media.probe(data / c["path"])[:2] == (96, 96)
+
+
+def raw_video(video: Path, tmp_path: Path, captions: bool, heard: list) -> Path:
+    data = tmp_path / "data"
+    folder = data / "raw" / "talk"
+    folder.mkdir(parents=True)
+    (data / "models").mkdir()
+    (data / "models" / "face_landmarker.task").write_bytes((CACHE / "face_landmarker.task").read_bytes())
+    (folder / "video.mp4").write_bytes(video.read_bytes())
+    if captions:
+        (folder / "captions.vtt").write_text(VTT)
+    (folder / "meta.json").write_text(json.dumps({"id": "talk", "licence": "cc-by", "channel": "Someone", "labels": "captions" if captions else "speech"}))
+    (folder / "heard.json").write_text(json.dumps({"model": "test", "words": heard}))
+    return data
+
+
+def words(text: str, start: float, end: float) -> list:
+    parts = text.split()
+    step = (end - start) / len(parts)
+    return [[round(start + i * step, 2), round(start + (i + 0.8) * step, 2), w] for i, w in enumerate(parts)]
+
+
+def test_captions_that_do_not_match_the_speech_are_dropped(video: Path, tmp_path: Path, capsys):
+    heard = words("The quick brown fox jumps over the lazy dog.", 0.5, 3.9) + words("She sells sea shells by the sea shore.", 4.0, 7.5) \
+        + words("Something else entirely was said at this point.", 8.2, 12.0)
+    data = raw_video(video, tmp_path, captions=True, heard=heard)
+    main(["--data", str(data), "prepare"])
+    (c,) = dataset.load(data / "manifest.jsonl")
+    assert c["text"].startswith("the quick brown fox") and c["agreement"] == 1.0 and c["labels"] == "captions checked by speech"
+    assert "captions don't match what was said" in capsys.readouterr().out
+
+
+def test_a_video_without_captions_uses_the_heard_words(video: Path, tmp_path: Path):
+    heard = words("The quick brown fox jumps over the lazy dog.", 0.5, 3.9) + words("A narrator talks while the lips are shut.", 14.5, 18.5)
+    data = raw_video(video, tmp_path, captions=False, heard=heard)
+    main(["--data", str(data), "prepare"])
+    (c,) = dataset.load(data / "manifest.jsonl")
+    assert c["text"] == "the quick brown fox jumps over the lazy dog" and c["labels"] == "speech" and c["agreement"] is None

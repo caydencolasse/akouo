@@ -71,6 +71,7 @@ It needs `ffmpeg`. On Linux it also needs `apt-get install libegl1 libgles2`.
 cp sources.example.toml sources.toml             # say where to look
 .venv/bin/akouo-lips find sources.toml           # list videos with licence and captions; downloads nothing
 .venv/bin/akouo-lips download sources.toml --max-hours 10
+.venv/bin/akouo-lips label                       # optional: listen to each video (see below)
 .venv/bin/akouo-lips prepare                     # cut mouth close-ups with their words
 .venv/bin/akouo-lips stats                       # hours by licence, source and split
 .venv/bin/akouo-lips credits                     # CREDITS.md: the videos used
@@ -83,6 +84,27 @@ a second, and keeps a captioned moment only if the face is large enough, turned 
 alone on screen, and the lips move in time with the sound. It prints how many moments it dropped
 and why. Everything lands in `data/` (not committed): `clips/`, and `manifest.jsonl` with one line
 per clip.
+
+### Speech labelling
+
+`label` runs the Whisper speech model on each downloaded video, on your computer, and writes down
+every word with its time. Install it once with `uv pip install -e ".[label]"`. Run it before
+`prepare`. It does two things:
+
+- **Checks captions.** A captioned moment is kept only if at least 80% of its caption words were
+  also heard (`prepare --min-agreement`). This removes captions that are paraphrased, translated or
+  out of step with the picture.
+- **Labels videos that have no captions**, which is most podcasts. Take them with
+  `download --captions written,automatic,none`.
+
+```bash
+.venv/bin/akouo-lips label --model large-v3      # most accurate; wants a graphics card
+.venv/bin/akouo-lips label                       # "small": fine on a laptop, more mistakes
+```
+
+Words that come from speech alone carry the speech model's mistakes into the training data, so use
+`large-v3` for anything you train on. Each clip's `labels` field says where its words came from:
+`captions`, `captions checked by speech`, or `speech`.
 
 ### Your own clips
 
@@ -121,8 +143,12 @@ Score any model on the held-out test clips (people it never saw in training):
 
 ## What has and has not been tested
 
-- Tested (`.venv/bin/pytest`, 20 checks): captions, licences, scoring, clip choosing, and the whole
-  path from a video to the trainer's files, on a test video made from one photo.
+- Tested (`.venv/bin/pytest`, 24 checks): captions, licences, scoring, clip choosing, speech
+  labelling, and the whole path from a video to the trainer's files, on a test video made from one
+  photo.
+- Speech labelling was run once with the real Whisper model (the smallest one) on a test clip with
+  a computer voice: word times were right and the clip was cut into its three sentences, with one
+  phrase misheard. It has not been run on real recordings or with the larger models.
 - Listing YouTube search results works. Reading a video's licence and downloading it could not be
   tested from the cloud machine this was built on.
 - Not yet run on real talking video: the "lips move with the sound" threshold (0.3) is a starting
@@ -134,6 +160,5 @@ Score any model on the held-out test clips (people it never saw in training):
 1. Run `find`, `download` and `prepare` on a first 10 hours and look at the clips.
 2. Add a practice screen to akouo: mouth sentences shown on screen. It gives a test set with known
    words and each user's adaptation clips.
-3. Add speech recognition as a second opinion on captions, and to label videos that have none.
-4. Train a first model on open data, score it with `score` and `my-score`.
-5. Run it inside akouo with a text model choosing between its readings.
+3. Train a first model on open data, score it with `score` and `my-score`.
+4. Run it inside akouo with a text model choosing between its readings.

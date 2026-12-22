@@ -17,7 +17,8 @@ from mediapipe.tasks.python import vision
 FPS, HZ, SECONDS = 25, 16000, 24
 
 
-def make(photo: Path, model: Path, out: Path) -> None:
+def make(photo: Path, model: Path, out: Path, speech: Path | None = None) -> None:
+    """With `speech` (a 16 kHz mono WAV of at most 14 s), the jaw follows that recording instead."""
     img = cv2.imread(str(photo))
     scale = 720 / img.shape[0]
     img = cv2.resize(img, (int(img.shape[1] * scale) // 2 * 2, 720))
@@ -46,13 +47,21 @@ def make(photo: Path, model: Path, out: Path) -> None:
             loud[t : t + length] = burst[: max(0, min(length, n - t))]
         t += length + int(rng.integers(0, 3))
 
+    spoken = None
+    if speech:
+        with wave.open(str(speech)) as f:
+            spoken = np.frombuffer(f.readframes(f.getnframes()), np.int16).astype(np.float32) / 32768
+        spoken = np.pad(spoken, (0, n * HZ // FPS))[: n * HZ // FPS]
+        level = np.sqrt((spoken.reshape(n, -1) ** 2).mean(axis=1))
+        loud = np.clip(level / max(level.max(), 1e-6) * 1.5, 0, 1)
+
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     below = np.clip((yy - lip_y) / max(chin_y - lip_y, 1), 0, 1.6)
     weight = np.where(below <= 1, np.minimum(below * 6, 1), np.clip(1.6 - below, 0, 1) / 0.6)
     weight = weight * np.exp(-((xx - cx) / (1.1 * mouth_w)) ** 2)
 
     voice = out.with_suffix(".voice.wav")
-    sound = np.repeat(loud, HZ // FPS) * np.sin(2 * np.pi * 180 * np.arange(n * HZ // FPS) / HZ) * 0.5
+    sound = np.repeat(loud, HZ // FPS) * np.sin(2 * np.pi * 180 * np.arange(n * HZ // FPS) / HZ) * 0.5 if spoken is None else spoken
     with wave.open(str(voice), "wb") as f:
         f.setnchannels(1)
         f.setsampwidth(2)
